@@ -1,4 +1,4 @@
-# Status: 2026-11-05
+# Status: 2026-11-08
 
 Where the work stands now. `FINDINGS.md` is the dated log.
 
@@ -49,16 +49,18 @@ Since 2026-10-28, work on real public data:
 
 ## Next steps
 
-In order. Items 1 to 3 are short and unblock the rest.
+In order. Items 1 to 4 are short and unblock the rest.
 
-1. **Confirm the 2026 limit.** Which CalHFA program the $214,000 figure (effective 2026-06-30) belongs to, first mortgage or Dream For All. Every share-of-buyers number depends on it.
-2. **Verify the ACS layer's survey year** before citing any Q5 demographics.
-3. **Test the renovation explanation for Q5.** Use the roll's `EffectiveYearBuilt` to flag renovated resales. If South LA's reset reference drops once they're excluded, part of the gap is quality, not appreciation.
-4. **Q3: buyer income versus resident income by tract** (HMDA buyer income over ACS owner-household income). State in the first line that HMDA excludes cash and investor buyers.
-5. **Q1, one reading:** is there any public CalHFA report on when funds ran out or reservations by income band? If not, it becomes one question for practitioner review and ends.
-6. **Only if time remains, Q2:** do buyer incomes bunch just under the limit? Test both cutoffs (first mortgage and Dream For All). Cut this first.
-7. Benchmark design, carried over: decide in writing which real-data benchmarks are independent enough to share a class; define the BSR over distinct reference standards only; add a repeat-sales standard; report interval width beside coverage; document the near-zero denominator rule.
-8. Commit the identification strategy and disaggregation plan before modeling outcomes on recorded sales.
+1. **Read the closest existing work (about 3 hours).** CalHFA's Dream For All reports (2026-01) and board handout (2025-12) already estimate an eligibility window (income floor and cap). Read them and Paulsen (2017), then write one paragraph on how this project differs. See `docs/novelty-search.md` (second pass). No novelty claim before this.
+2. **Get one program's actual cap.** For a specific local down-payment program: its income cap, which AMI table it uses, and whether its funding is public (cap may be set by regulation, e.g. HOME at 80% AMI) or private. With that, the existing cap-sensitivity code can measure the program's eligibility window for local sales (about 3 to 4 hours). If the analysis plan already names a held-out city, add this as a separate applied case.
+3. **Confirm the 2026 limit.** Which CalHFA program the $214,000 figure (effective 2026-06-30) belongs to, first mortgage or Dream For All. Every share-of-buyers number depends on it. Lead, unverified: a 2026 news excerpt (KGET, citing CalHFA) gives Dream For All's LA County limit as $168,000, which suggests $214,000 is the first-mortgage limit (2025: $211,000). Confirm on a CalHFA bulletin.
+4. **Verify the ACS layer's survey year** before citing any Q5 demographics.
+5. **Test the renovation explanation for Q5.** Use the roll's `EffectiveYearBuilt` to flag renovated resales. If South LA's reset reference drops once they're excluded, part of the gap is quality, not appreciation.
+6. **Q3: buyer income versus resident income by tract** (HMDA buyer income over ACS owner-household income). State in the first line that HMDA excludes cash and investor buyers.
+7. **Q1, one reading:** is there any public CalHFA report on when funds ran out or reservations by income band? If not, it becomes one question for practitioner review and ends.
+8. **Only if time remains, Q2:** do buyer incomes bunch just under the limit? Test both cutoffs (first mortgage and Dream For All). Cut this first.
+9. Benchmark design, carried over: decide in writing which real-data benchmarks are independent enough to share a class; define the BSR over distinct reference standards only; add a repeat-sales standard; report interval width beside coverage; document the near-zero denominator rule.
+10. Commit the identification strategy and disaggregation plan before modeling outcomes on recorded sales.
 
 ## Open questions
 

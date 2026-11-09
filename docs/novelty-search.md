@@ -26,10 +26,34 @@ What is arguably new here is the **combination**: the program-specific cap as th
 the cash/income split, uncertainty reported as min/max with flip points, and a held-out
 city. The decomposition itself is not new and must be credited to Perkins et al. and JCHS.
 
+## Second pass, 2026-11-08: the eligibility window
+
+Question: is there existing work on households earning too much for a program's cap but too
+little to buy, and on the window between the minimum income a mortgage needs and the cap?
+Five searches. **All sources below were seen as search excerpts only and are marked not yet
+read.** Do not cite any of them until read in full.
+
+| Work | What the excerpt shows | Bearing on this project | Read? |
+|---|---|---|---|
+| CalHFA board handout, Dream For All, 2025-12-11 | Estimates the eligible market by excluding renters above CalHFA limits and below the 10th-percentile FHA buyer income in the county. Reports a lottery-based evaluation: the offer raised homeownership by over 45 points | **The eligibility window (floor and cap) is already used by the agency.** Closest existing work | No |
+| CalHFA, Dream For All Lessons Learned, 2026-01 | Phase 2 cut the cap to 120% AMI; notes that many borrowers struggle to find affordable homes even with assistance | Agency acknowledges the cap-vs-price problem | No |
+| CalHFA, Dream For All Report, 2026-01 | CalHFA reviewed affordability at the lower limits; finds challenges in high-cost areas but median prices largely affordable statewide | Statewide and median-based. The difference to test: tract-level, lower price points, uncertainty ranges | No |
+| NCSHA, HOME homebuyer policies training (2018) and HOME underwriting sample policy | Buyer pool must be under 80% AMI *and* earn enough for the minimum mortgage (cost of housing minus maximum assistance). HOME regulations cap assistance at 80% AMI | **Practitioners already know the window exists.** The 80% cap is regulatory for HOME-funded programs | No |
+| Paulsen, *Cityscape* 19(1), 2017, "Finding the 'Just Right' Amount for the Missing Middle" | Defines moderate-income (80-120% AMI) households as too high for low-income programs, too low for housing tax benefits | Academic framing for the "missing middle" | No |
+| FPWA, *Pushed to the Precipice* | Separates hardship gaps, eligibility gaps and coverage gaps | "Eligibility gap" names the over-cap case | No |
+| City of Pleasanton DPA staff report | Compares the city's 120% AMI cap with local prices; cites San Francisco's 175% AMI cap | A local government making the cap-vs-price argument | No |
+| LAist / CalMatters on Dream For All round 1 | LA County received about 9% of funds with about a quarter of the state's population | Context for LA, descriptive only | No |
+
+**Effect on the claim.** The eligibility-window concept is not new: it appears in practitioner
+training and in CalHFA's own market analysis. What may still be new is a program-specific,
+tract-level measurement from public data with uncertainty ranges, flip points and the
+cash/income split. Even that sentence waits until the CalHFA affordability review is read
+and the difference can be stated in one paragraph.
+
 ## Not searched (absence of coverage, not absence of literature)
 
 NBER and SSRN title search; Journal of Housing Economics; UCLA Lewis Center; Google
-Scholar; HUD PD&R Evidence Matters; CalHFA and HCD evaluations; GSE evaluations of
+Scholar; HUD PD&R Evidence Matters; HCD evaluations (CalHFA Dream For All reports found 2026-11-08, not yet read); GSE evaluations of
 AMI-capped products. **Do these before claiming novelty to anyone.** Full texts of
 Linneman/Wachter, Gyourko et al. and Acolin et al. were not opened.
 
