@@ -4,6 +4,18 @@ Dated log of results and corrections, newest first. BSR and coverage results are
 
 ---
 
+## 2026-11-27: Prior-work review and literature alignment (Compton, exploratory)
+
+- **Perkins et al. (*Cityscape* 2020) is the parent method.** Their assistance sizing is down-payment shortfall plus principal shortfall, the same decomposition as `assistance_sizing.py`. New `analysis/literature_alignment.py` runs their assumptions on the Compton homes (`LITERATURE-ALIGNMENT.md` section C). Rationale and the full comparison: `docs/prior-work-review.md`.
+- **The 91% to 94% income share is retired as a headline.** For a $133,250 household it is 57% at price-to-income 3.0, 84% at 3.5, 90% at 4.5 (section D): a property of the decomposition at high prices, not a discovery. The older reports are unchanged.
+- **Replacement headline (sections A and B).** At the HUD low cap, no eligibility window at the 25th-percentile home at 30% (1.52x, cap-based affordability index 0.66) or 43% (1.06x, 0.95). Across 621 sales at that cap, 93% need over $100,000 at 30%; at 43%, 50% need over $100,000 and 31% fall in the $25,000-$100,000 shared-equity range.
+- **Dream For All check (section E).** At about $168,000 with a 20%-of-price contribution, the window exists at the 25th percentile (0.99x at 30%) and closes at the median at 30% (1.09x). The contribution model is a modeling choice.
+- **Resolved.** $214,000 is CalHFA's 2026 LA County limit for first and subordinate mortgages excluding Dream For All, effective 2026-06-30 (read on calhfa.ca.gov). Closes `STATUS.md` next step 3.
+- **Corrected.** HMDA income includes co-applicants; what it omits is non-borrower household income, gifts and assistance at closing, and household size.
+- **Not done.** The held-out city was not run: the plan is still DRAFT and its placeholder ranges are unsourced (`ANALYSIS-PLAN.md` section 10).
+
+---
+
 ## 2026-11-05: Q5, Prop 13 roll versus market by tract (SGV vs South LA, exploratory)
 
 - New `analysis/prop13_gap.py`, output `Q5-PROP13-GAP.md` and `analysis/data/q5_tracts.csv`. Uses LA County's 2026 roll on ArcGIS Online (reachable from anywhere, unlike the GIS service in `pull_city.py`), TIGERweb 2020 tracts, HMDA 2024-25, and the county's ACS B03002 layer joined spatially. 221,709 SFR parcels; 93 SGV and 222 South LA study tracts.
