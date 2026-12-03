@@ -9,8 +9,10 @@ Two decisions are yours and are left open on purpose:
 
 - **[DECIDE A]** Whether to date and commit the plan itself at the same time (its header
   still says DRAFT). Section 10 puts "commit this plan" first.
-- **[DECIDE B]** Whether insurance should use the projected 2026 value as the base, or the
-  last observed year (2023), as the more conservative anchor.
+- **[DECIDED B, 2026-12-03]** Insurance base is the projected 2026 value ($112), not the 2023
+  observation. All CDI data predates the January 2025 Eaton and Palisades fires, after which
+  California approved emergency rate increases (State Farm 17%, May 2025). A pre-fire 2023
+  figure would understate what a 2026 buyer pays.
 
 ---
 
@@ -27,7 +29,11 @@ Two decisions are yours and are left open on purpose:
 - **Homeowners insurance.** Base $112 a month (Compton ZIPs 90220-90222, CDI SB 824 average
   premium for 2023, $1,058 a year, projected to 2026 at the observed 2018-23 growth of 8.2%
   a year), range $88 (2023 observed) to $196 (LA County average projected to 2026).
-  **[DECIDE B]**
+  Post-fire check (estimate): 2023 premium trended to 2025 and raised by State Farm's 17%
+  emergency increase gives about $121 a month, inside the range. That increase is one
+  insurer's, so it is a check, not the base. The fire affects Compton and every held-out
+  candidate the same way (statewide filings, no candidate near a burn area), so it should not
+  drive a label mismatch between cities.
 - **Closing costs.** Base 2.45%, range 1.78% to 3.49%: HMDA 2024-25 Compton conventional
   purchase loans, section D loan costs (p25, median, p75), plus an estimated 0.83% for escrow
   cushion and prepaids. Closing costs affect the cash gap only, not required income.
