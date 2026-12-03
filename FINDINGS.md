@@ -4,6 +4,16 @@ Dated log of results and corrections, newest first. BSR and coverage results are
 
 ---
 
+## 2026-12-03 (held-out run): Lynwood confirms the Compton headline (CONFIRMATORY)
+
+- **Match at both ratios.** At the 25th-percentile home and HUD low cap, Lynwood needs $222,420 at 30% (1.67x, unreachable in every cell) and $155,176 at 43% (1.16x, mixed). Compton under the same Amendment 4 rules: 1.58x unreachable and 1.10x mixed. Same labels, so the preregistered test passes. `HELD-OUT-RESULT.md`, full report `NHS-CAP-SENSITIVITY-LYNWOOD.md`.
+- **Selection.** Bell Gardens had 57 single-family 2025-26 resets (< 100), so the rule moved to Lynwood: 233 pulled, 183 retained.
+- **Inputs.** Lynwood tax 1.314895% (2026-27); insurance $91.82 a month (CDI ZIP 90262, 2023 $902 a year projected at 6.9%). Closing costs not re-pulled for Lynwood (cash gap only).
+- **Sensitivity.** Without the round-value filter: Lynwood 1.51x / 1.06x, Compton 1.52x / 1.06x.
+- `cap_sensitivity.py` now states sourced inputs in the report header when the Amendment 4 flags are used.
+
+---
+
 ## 2026-12-03 (plan committed): Analysis plan dated with Amendment 4
 
 - `ANALYSIS-PLAN.md` is committed as of 2026-12-03 with Amendment 4 (sourced tax, insurance, closing costs; held-out city uses its own tax rate). No held-out city has been pulled.
