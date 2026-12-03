@@ -1,14 +1,11 @@
 # DRAFT: Amendment 4 to ANALYSIS-PLAN.md
 
-**Status: draft, not in effect.** Prepared 2026-12-03 from `SOURCED-INPUTS.md`. It takes
-effect only when you review it, date it, and copy it into the Amendments section of
-`ANALYSIS-PLAN.md`. Until then the plan's section 5 placeholders stand. Edit freely; the
-wording below is a proposal.
+**Status: adopted 2026-12-03.** The dated text is in the Amendments section of
+`ANALYSIS-PLAN.md`; this draft is kept for the record.
 
-Two decisions are yours and are left open on purpose:
+Decisions (both settled 2026-12-03):
 
-- **[DECIDE A]** Whether to date and commit the plan itself at the same time (its header
-  still says DRAFT). Section 10 puts "commit this plan" first.
+- **[DECIDED A, 2026-12-03]** The plan was dated and committed together with this amendment.
 - **[DECIDED B, 2026-12-03]** Insurance base is the projected 2026 value ($112), not the 2023
   observation. All CDI data predates the January 2025 Eaton and Palisades fires, after which
   California approved emergency rate increases (State Farm 17%, May 2025). A pre-fire 2023

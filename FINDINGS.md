@@ -4,6 +4,14 @@ Dated log of results and corrections, newest first. BSR and coverage results are
 
 ---
 
+## 2026-12-03 (plan committed): Analysis plan dated with Amendment 4
+
+- `ANALYSIS-PLAN.md` is committed as of 2026-12-03 with Amendment 4 (sourced tax, insurance, closing costs; held-out city uses its own tax rate). No held-out city has been pulled.
+- `cap_sensitivity.py` gains `--tax-rate`, `--tax-range`, `--insurance`, `--insurance-range`. Defaults unchanged: rerunning with no flags reproduces `NHS-CAP-SENSITIVITY.md` byte for byte.
+- Savings is still a placeholder. It does not enter required income at R = 0, so it does not affect the headline label.
+
+---
+
 ## 2026-12-03 (later): HMDA check rerun at sourced inputs; held-out candidate tax rates (Compton, exploratory)
 
 - **HMDA check rerun** (`analysis/hmda_validation_sourced.py`, `HMDA-VALIDATION-SOURCED.md`). At the Amendment 4 draft base (1.602187%, $112), Compton buyers' median implied front-end ratio is 0.43 in 2024 (was 0.41) and 0.41 in 2025 (was 0.39). Share above 43%: 49% and 40% (was 39% and 30%). Results at the sourced low end (1.589108%, $88) differ by 0.01 or less.
