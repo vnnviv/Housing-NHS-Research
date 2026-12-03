@@ -13,6 +13,7 @@ env/
 *.parquet
 !analysis/data/compton_sales_2025_2026.csv
 !analysis/data/q5_tracts.csv
+!analysis/data/lynwood_2025_2026.csv
 q5_cache/
 hmda_cache/
 sourced_cache/
