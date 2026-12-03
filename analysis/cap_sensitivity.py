@@ -314,8 +314,30 @@ BIAS_TABLE = [
 ]
 
 
-def build_report(bench, prices, rate, rate_date, label="Compton", status="exploratory"):
-    p = Params(rate=rate)
+def set_sourced_inputs(tax=None, tax_range=None, insurance=None, insurance_range=None,
+                       source="sourced: Amendment 4"):
+    """Replace the tax and insurance placeholders (Amendment 4). Returns Params overrides.
+
+    Ranges replace the tornado axes; the grid becomes (low, base, high). With no arguments
+    nothing changes, so the default run reproduces the pre-Amendment-4 reports.
+    """
+    over = {}
+    for axis, base, rng in (("tax_rate", tax, tax_range),
+                            ("insurance_monthly", insurance, insurance_range)):
+        if base is None:
+            continue
+        lo, hi = rng if rng else (base, base)
+        if not lo <= base <= hi:
+            raise ValueError(f"{axis}: base {base} outside range {lo} to {hi}")
+        UNCERTAINTY_AXES[axis] = (lo, hi, source)
+        GRID[axis] = sorted({lo, base, hi})
+        over[axis] = base
+    return over
+
+
+def build_report(bench, prices, rate, rate_date, label="Compton", status="exploratory",
+                 overrides=None):
+    p = Params(rate=rate, **(overrides or {}))
     pts = [("25th", bench["p25"]), ("Median", bench["p50"]), ("75th", bench["p75"])]
     L = []
     add = L.append
@@ -510,7 +532,13 @@ def main():
     ap.add_argument("--csv", help="parcel CSV (same columns as the Compton file)")
     ap.add_argument("--label", default="Compton")
     ap.add_argument("--status", choices=["exploratory", "confirmatory"], default="exploratory")
+    ap.add_argument("--tax-rate", type=float, help="annual share of price, e.g. 0.01132499")
+    ap.add_argument("--tax-range", type=float, nargs=2, metavar=("LO", "HI"))
+    ap.add_argument("--insurance", type=float, help="dollars a month")
+    ap.add_argument("--insurance-range", type=float, nargs=2, metavar=("LO", "HI"))
     args = ap.parse_args()
+    overrides = set_sourced_inputs(args.tax_rate, args.tax_range,
+                                   args.insurance, args.insurance_range)
 
     rows = dps.load_rows(Path(args.csv)) if args.csv else dps.load_rows()
     bench = dps.price_benchmark(rows)
@@ -518,7 +546,8 @@ def main():
         raise SystemExit(f"Only {bench['n']} retained parcels for {args.label}; the plan "
                          f"requires at least {MIN_N}. Report the range only, do not run.")
     prices = dps.clean_prices(rows)[0]
-    report = build_report(bench, prices, args.rate, args.rate_date, args.label, args.status)
+    report = build_report(bench, prices, args.rate, args.rate_date, args.label, args.status,
+                          overrides)
     out_path = Path(__file__).resolve().parent.parent / args.out
     out_path.write_text(report, encoding="utf-8")
     print(report)

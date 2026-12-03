@@ -1,7 +1,7 @@
 # Analysis plan: AMI-cap sensitivity (Compton, then one held-out city)
 
-Status: DRAFT until you date and commit it. Amendments 1 (2026-10-27) and 2 (2026-10-28) are below. Once committed, changes go in a dated
-"Amendments" section at the bottom, never as silent edits.
+Status: COMMITTED 2026-12-03, before any held-out city was pulled. Amendments 1 to 4 are below.
+Changes go in the dated "Amendments" section at the bottom, never as silent edits.
 
 **What this plan is for.** To fix, before the confirmatory run, what is measured,
 how the sample is filtered, and what counts as a conclusion. The Compton file
@@ -184,3 +184,50 @@ Run: `python analysis/pull_city.py "<CITY>" --out analysis/data/<city>_2025_2026
   was made before the held-out city was pulled, so it does not bias the confirmatory test.
 - Interpretation rule: a household that "can" buy at 43% front-end carries a heavy housing cost
   burden. Reachability at 43% is not affordability. Report both, never one.
+
+**Amendment 4, 2026-12-03 (before any held-out city was pulled).**
+
+- Reason: section 5 requires placeholder ranges to be anchored to a named source before the
+  confirmatory run. Three of four now are (`analysis/sourced_inputs.py`,
+  `SOURCED-INPUTS.md`). The values were taken from public sources, not chosen from results.
+- **Property tax.** Base 1.602187% (Compton, FY 2026-27), range 1.589108% to 1.602187%
+  (FY 2025-26 to 2026-27). Source: LA County Auditor-Controller TRA rates, read 2026-12-03,
+  for the five TRAs holding 89% of Compton's residential parcels; all identical. The old
+  range (1.00% to 1.25%) did not contain the true value. Fixed per-parcel charges remain
+  unmodeled and push the barrier up.
+- **Homeowners insurance.** Base $112 a month (Compton ZIPs 90220-90222, CDI SB 824 average
+  premium for 2023, $1,058 a year, projected to 2026 at the observed 2018-23 growth of 8.2%
+  a year), range $88 (2023 observed) to $196 (LA County average projected to 2026).
+  Post-fire check (estimate): 2023 premium trended to 2025 and raised by State Farm's 17%
+  emergency increase gives about $121 a month, inside the range. That increase is one
+  insurer's, so it is a check, not the base. The fire affects Compton and every held-out
+  candidate the same way (statewide filings, no candidate near a burn area), so it should not
+  drive a label mismatch between cities.
+- **Closing costs.** Base 2.45%, range 1.78% to 3.49%: HMDA 2024-25 Compton conventional
+  purchase loans, section D loan costs (p25, median, p75), plus an estimated 0.83% for escrow
+  cushion and prepaids. Closing costs affect the cash gap only, not required income.
+- **Savings.** Still a placeholder. Not sourceable from public data; to be asked of NHS.
+- **Held-out city rule added.** Before the confirmatory run, look up the TRA rates covering
+  most of the city's residential parcels (roll field `TaxRateArea`, Auditor-Controller TRA
+  lookup) and use that city's rate. Insurance and closing costs are re-pulled for that
+  city's ZIPs and tracts with the same script.
+  Rates for all five candidates were read 2026-12-03 (`docs/held-out-city-tax-rates.md`); none
+  has a city levy as large as Compton's (1.13% to 1.31% for 2026-27).
+- **Validation rerun.** `HMDA-VALIDATION.md` backed out implied ratios with a 1.1% tax rate.
+  Rerun at the sourced values in `HMDA-VALIDATION-SOURCED.md`: the buyers' median implied
+  front-end ratio rises from 0.41 to 0.43 (2024) and 0.39 to 0.41 (2025); the share above 43%
+  rises from 39% to 49% and 30% to 40%. The 43% headline ratio stays "near observed buyers"
+  (Amendment 2). The engine check still tracks the buyers' ratios (1.42 vs 1.43, 1.38 vs 1.38).
+- Effect on Compton (exploratory): at the 25th-percentile home and HUD low cap, required
+  income rises from $201,882 to $210,062 at 30% (1.52x to 1.58x the cap) and from $140,848 to
+  $146,555 at 43% (1.06x to 1.10x). No headline label changes at base.
+- This amendment uses Compton data, so it is post hoc for Compton. It was made before the
+  held-out city was pulled, so it does not bias the confirmatory test.
+- **How the run applies it.** `cap_sensitivity.py` takes `--tax-rate`, `--tax-range`,
+  `--insurance` and `--insurance-range`; the defaults still reproduce the pre-amendment
+  reports. For the held-out city, tax is that city's 2026-27 rate with its 2025-26 rate as the
+  other end of the range (`docs/held-out-city-tax-rates.md`); insurance is re-pulled for its
+  ZIPs. Compton's insurance base is $111.50 ($1,338 a year), shown rounded as $112.
+- **Practitioner inputs.** If NHS staff later supply savings, closing-cost or rate figures,
+  they enter as a further amendment only if it is dated before the held-out pull; after the
+  pull they are reported as a sensitivity, not as a change to the confirmatory test.

@@ -208,3 +208,23 @@ def test_headline_reports_two_front_end_ratios():
     assert [r["dti"] for r in h["rows"]] == [0.30, 0.43]
     assert h["rows"][0]["required"] > h["rows"][1]["required"]
     assert h["rows"][0]["ratio"] == pytest.approx(h["ratio"])
+
+
+def test_set_sourced_inputs_replaces_axes_and_grid(monkeypatch):
+    monkeypatch.setattr(cs, "UNCERTAINTY_AXES", dict(cs.UNCERTAINTY_AXES))
+    monkeypatch.setattr(cs, "GRID", dict(cs.GRID))
+    over = cs.set_sourced_inputs(0.01602187, (0.01589108, 0.01602187), 112.0, (88.0, 196.0))
+    assert over == {"tax_rate": 0.01602187, "insurance_monthly": 112.0}
+    assert cs.UNCERTAINTY_AXES["tax_rate"][:2] == (0.01589108, 0.01602187)
+    assert cs.GRID["insurance_monthly"] == [88.0, 112.0, 196.0]
+    assert cs.GRID["tax_rate"] == [0.01589108, 0.01602187]
+
+
+def test_set_sourced_inputs_noop_and_bad_range(monkeypatch):
+    monkeypatch.setattr(cs, "UNCERTAINTY_AXES", dict(cs.UNCERTAINTY_AXES))
+    monkeypatch.setattr(cs, "GRID", dict(cs.GRID))
+    before = dict(cs.GRID)
+    assert cs.set_sourced_inputs() == {}
+    assert cs.GRID == before
+    with pytest.raises(ValueError):
+        cs.set_sourced_inputs(0.02, (0.01, 0.015))
