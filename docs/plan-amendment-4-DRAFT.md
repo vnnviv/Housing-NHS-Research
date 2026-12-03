@@ -36,8 +36,13 @@ Two decisions are yours and are left open on purpose:
   most of the city's residential parcels (roll field `TaxRateArea`, Auditor-Controller TRA
   lookup) and use that city's rate. Insurance and closing costs are re-pulled for that
   city's ZIPs and tracts with the same script.
+  Rates for all five candidates were read 2026-12-03 (`docs/held-out-city-tax-rates.md`); none
+  has a city levy as large as Compton's (1.13% to 1.31% for 2026-27).
 - **Validation rerun.** `HMDA-VALIDATION.md` backed out implied ratios with a 1.1% tax rate.
-  Rerun it at the sourced rate before citing it.
+  Rerun at the sourced values in `HMDA-VALIDATION-SOURCED.md`: the buyers' median implied
+  front-end ratio rises from 0.41 to 0.43 (2024) and 0.39 to 0.41 (2025); the share above 43%
+  rises from 39% to 49% and 30% to 40%. The 43% headline ratio stays "near observed buyers"
+  (Amendment 2). The engine check still tracks the buyers' ratios (1.42 vs 1.43, 1.38 vs 1.38).
 - Effect on Compton (exploratory): at the 25th-percentile home and HUD low cap, required
   income rises from $201,882 to $210,062 at 30% (1.52x to 1.58x the cap) and from $140,848 to
   $146,555 at 43% (1.06x to 1.10x). No headline label changes at base.
