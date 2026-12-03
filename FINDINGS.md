@@ -9,6 +9,7 @@ Dated log of results and corrections, newest first. BSR and coverage results are
 - **HMDA check rerun** (`analysis/hmda_validation_sourced.py`, `HMDA-VALIDATION-SOURCED.md`). At the Amendment 4 draft base (1.602187%, $112), Compton buyers' median implied front-end ratio is 0.43 in 2024 (was 0.41) and 0.41 in 2025 (was 0.39). Share above 43%: 49% and 40% (was 39% and 30%). Results at the sourced low end (1.589108%, $88) differ by 0.01 or less.
 - **What it changes.** Amendment 2's 43% ratio is now at the 2024 median and just above the 2025 median, so it is still "near observed buyers", not a conservative choice. The engine check still matches the buyers' ratios (1.42 vs 1.43; 1.38 vs 1.38). `HMDA-VALIDATION.md` is unchanged; cite the sourced version.
 - **Held-out candidates' tax rates** (`docs/held-out-city-tax-rates.md`). 2026-27: Baldwin Park 1.20%, Bell Gardens 1.13%, Lynwood 1.31%, Pomona 1.25%, South Gate 1.17% to 1.21%. Compton's 1.60% is the highest. Only parcel counts by TRA were queried; no candidate was pulled.
+- **Candidates narrowed.** Baldwin Park and Pomona (San Gabriel Valley, overlaps Paper 2) dropped before any pull. Order now Bell Gardens, Lynwood, South Gate.
 - **Not done.** The held-out city is still not pulled or chosen. Amendment 4 is still a draft.
 
 ---

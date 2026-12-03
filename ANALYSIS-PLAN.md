@@ -137,6 +137,11 @@ that order and use the first that meets the minimum n. The candidates are named 
 general knowledge; their n and incomes are unverified. Baldwin Park and Pomona sit in the
 San Gabriel Valley, which overlaps Paper 2's geography; that is a separate project, so if
 you want the threads kept apart, drop them from the list *before* running anything.
+
+**Dropped 2026-12-03, before any candidate was pulled:** Baldwin Park and Pomona, to keep this
+project out of Paper 2's San Gabriel Valley geography. Only tax rate area parcel counts and tax
+rates had been read for any candidate (`docs/held-out-city-tax-rates.md`); no prices, base years
+or sales. The list is now **Bell Gardens, Lynwood, South Gate**, in that order, same rule.
 Run: `python analysis/pull_city.py "<CITY>" --out analysis/data/<city>_2025_2026.csv`, then
 `cap_sensitivity.py --csv ... --label ... --status confirmatory`.
 

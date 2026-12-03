@@ -50,5 +50,6 @@ Caveats:
   as for Compton.
 - Insurance and closing costs for the held-out city are not pulled here; Amendment 4 says to
   re-pull them with `analysis/sourced_inputs.py` for that city's ZIPs and tracts.
-- Baldwin Park and Pomona are in the San Gabriel Valley. The plan asks for a decision on keeping
-  them before anything is run.
+- Baldwin Park and Pomona are in the San Gabriel Valley and were dropped from the candidate list
+  on 2026-12-03, before any candidate was pulled (`ANALYSIS-PLAN.md`). Their rows stay here for
+  the record. The remaining order is Bell Gardens, Lynwood, South Gate.
