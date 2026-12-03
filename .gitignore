@@ -15,3 +15,4 @@ env/
 !analysis/data/q5_tracts.csv
 q5_cache/
 hmda_cache/
+sourced_cache/

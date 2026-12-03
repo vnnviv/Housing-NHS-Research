@@ -4,6 +4,17 @@ Dated log of results and corrections, newest first. BSR and coverage results are
 
 ---
 
+## 2026-12-03: Placeholder inputs sourced; unread literature read (Compton, exploratory)
+
+- **Property tax is 1.60%, not 1.10%.** Every TRA checked (89% of Compton's residential parcels) has a 2026-27 rate of 1.602187%, including a 0.439147% City of Compton voted levy. The plan's range (1.00% to 1.25%) missed it. At the 25th-percentile home and HUD low cap, required income rises to $210,062 at 30% (1.58x) and $146,555 at 43% (1.10x). New `analysis/sourced_inputs.py`, output `SOURCED-INPUTS.md`.
+- **Insurance.** CDI SB 824 data: Compton homeowners premiums averaged $1,058 a year in 2023 ($88 a month), up 8.2% a year since 2018; LA County $1,797. The $150 placeholder was conservative.
+- **Closing costs.** HMDA section D loan costs on Compton conventional purchases: median 1.62% of value; with estimated escrow and prepaids about 2.45%, matching the 2.5% base.
+- **Not adopted.** These values change the plan, so they are drafted as Amendment 4 (`docs/plan-amendment-4-DRAFT.md`) for review and dating. Savings remains a placeholder (NHS).
+- **New rules proposed.** The held-out city needs its own TRA lookup. `HMDA-VALIDATION.md` must be rerun at the sourced tax rate.
+- **Reading done** (`docs/reading-notes-dec-2026.md`). Published Perkins et al. matches the working paper. Barakova et al.'s income effect is not significant in any year (1989-98 recent movers). Theodos et al.: shared-equity buyers got subsidies averaging 39% of value, so the $25,000-$100,000 band understates shared equity in high-cost markets. CalHFA's eligibility floor is the 10th-percentile FHA borrower income, not a price-based test.
+
+---
+
 ## 2026-11-27: Prior-work review and literature alignment (Compton, exploratory)
 
 - **Perkins et al. (*Cityscape* 2020) is the parent method.** Their assistance sizing is down-payment shortfall plus principal shortfall, the same decomposition as `assistance_sizing.py`. New `analysis/literature_alignment.py` runs their assumptions on the Compton homes (`LITERATURE-ALIGNMENT.md` section C). Rationale and the full comparison: `docs/prior-work-review.md`.
