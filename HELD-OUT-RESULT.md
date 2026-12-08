@@ -40,7 +40,7 @@ Without the round-value filter (Amendment 3 sensitivity): Lynwood 25th percentil
 | Tax (base; range) | 1.602187%; 1.589108% to 1.602187% | 1.314895%; 1.314895% to 1.357632% | Auditor-Controller TRA rates, FY 2026-27 and 2025-26 (`docs/held-out-city-tax-rates.md`) |
 | Insurance a month (base; range) | $111.50; $88 to $196 | $91.82; $75.14 to $196 | CDI SB 824 homeowners, All Companies; ZIPs 90220-90222 and 90262; 2023 projected to 2026 at each area's 2018-23 growth (8.2%, 6.9%); high end LA County projected |
 | Rate | 7.40% | 7.40% | PMMS 2026-10-08, range 5.98% to 7.79% |
-| Closing costs | engine 2.5% | engine 2.5% | not re-pulled for Lynwood; affects the cash gap only, not required income |
+| Closing costs | engine 2.5% | engine 2.5% in this run; re-pulled 2026-12-08: 2.59% (1.81% to 3.30%) | HMDA 2024-25 section D plus estimated prepaids (`LYNWOOD-CLOSING-COSTS.md`); affects the cash gap only, not required income |
 | Savings | placeholder | placeholder | NHS |
 
 Lynwood CDI average homeowners premium: $646 (2018) to $902 (2023). The Compton values reproduce
@@ -53,8 +53,11 @@ Lynwood CDI average homeowners premium: $646 (2018) to $902 (2023). The Compton 
 - One held-out city, 183 parcels. A match supports the Compton finding; it does not establish
   it for LA County.
 - Insurance projections are extrapolations from pre-2025-fire data.
-- Closing costs were not re-pulled for Lynwood as Amendment 4 asks; this cannot change the
-  headline, which does not use closing costs.
+- Closing costs were not re-pulled for Lynwood in this run, as Amendment 4 asks. They were
+  re-pulled afterwards (2026-12-08, `LYNWOOD-CLOSING-COSTS.md`) as a cost-input update, not a
+  second test: 2.59% all-in at the median versus the 2.5% placeholder. The ratios above do not
+  move (closing costs are not in required income); cash need on the 25th-percentile home at 3%
+  down rises by about $550.
 - Data read 2026-12-03 through a browser on the owner's computer, because the county parcel
   service and the CDI site block cloud machines. The parcel rows are in
   `analysis/data/lynwood_2025_2026.csv`.
