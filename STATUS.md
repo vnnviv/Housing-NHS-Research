@@ -28,6 +28,8 @@ Since 2026-10-28, work on real public data:
 - **HMDA cross-check (`HMDA-VALIDATION.md`).** The Assessor price proxy ran below HMDA property values for Compton. Most of that gap was non-market rows (partial-interest or blended reassessments). A round-value filter now drops them in every script. After filtering, the proxy is about 2% to 4% low. The 25th-percentile Compton home is $580,700 (was $559,482), and at a 43% ratio it needs 1.06x the income cap (was 1.02x). See `FINDINGS.md` (2026-11-05).
 - **Q5, roll versus market by tract (`Q5-PROP13-GAP.md`).** 221,709 single-family parcels on the 2026 roll, 93 San Gabriel Valley and 222 South LA tracts. South LA's roll sits further below market on every measure: 0.05 lower per sqft against same-tract resets, 0.13 lower against HMDA values. The gap holds inside every base-year cohort except 2020-23, so it is mainly faster appreciation since purchase, not tenure. An assessed-value benchmark would show a 5 to 13 point "undervaluation" of South LA with no valuation content.
 
+- **Held-out city and debt ratio (2026-12-03, 2026-12-08).** Lynwood matched the Compton labels (`HELD-OUT-RESULT.md`): unreachable at a 30% front-end ratio, mixed at 43%. The "unreachable" label is a 30% statement only. At the 45% to 50% debt ratios NHS says affordable programs use, the gap closes at a 47.3% (Compton) and 50.1% (Lynwood) housing ratio; read as back-end limits, only Compton at 50% closes, and only with at most $301 a month of other debt (`DTI-SENSITIVITY.md`, sensitivity only).
+
 ## Questions resolved (2026-11-05)
 
 | Question | Answer |

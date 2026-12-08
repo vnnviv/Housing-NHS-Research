@@ -30,6 +30,14 @@ Baldwin Park and Pomona were dropped before any pull (San Gabriel Valley). South
 mixed at 43%). Per Amendment 2, a confirmatory match requires the same label at both ratios; it
 holds. Reachability at 43% is not affordability (Amendment 3).
 
+**The result is DTI-dependent.** "Cannot reach" holds at front-end ratios of 30% and 43% only.
+NHS reports that affordable programs qualify buyers at debt ratios up to 45% or 50% (2026-12-07).
+A sensitivity run added afterwards (`DTI-SENSITIVITY.md`; not part of this test, which is used up)
+finds the gap closes at a housing ratio of 47.3% in Compton and 50.1% in Lynwood. Read as back-end
+ratios, 45% closes it in neither city, and 50% closes it only in Compton and only for a household
+with at most $301 a month of other debt. State the ratio, and whether it is front-end or back-end,
+with any reachability claim.
+
 Without the round-value filter (Amendment 3 sensitivity): Lynwood 25th percentile $575,000,
 1.51x at 30% and 1.06x at 43%; Compton $559,482, 1.52x and 1.06x. Same sign in both.
 

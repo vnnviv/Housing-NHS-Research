@@ -4,6 +4,17 @@ Dated log of results and corrections, newest first. BSR and coverage results are
 
 ---
 
+## 2026-12-08: Debt-ratio sensitivity at 45% and 50% (SENSITIVITY ONLY)
+
+- **Why.** NHS (Lori Gay, email 2026-12-07): affordable programs qualify buyers at debt ratios up to 45% or 50%, not 30%. Fannie Mae Selling Guide B3-6-02 (04/02/2025, read 2026-12-08) caps total DTI, housing plus other debts, at 45% for manual underwriting with credit and reserve conditions and 50% through DU. So 45% and 50% are taken to be back-end ratios. That is an assumption; the email does not say.
+- **Reading A, as front-end (no other debt, upper bound).** Compton 25th-percentile home: 1.05x the cap at 45%, 0.95x at 50%. Lynwood: 1.11x at 45%, 1.00x at 50% ($202 a year above the cap). Labels mixed in every case.
+- **Break-even housing ratio** (household at exactly $133,250): Compton 47.3% (grid 38.5% to 57.2%), Lynwood 50.1% (40.7% to 61.2%).
+- **Reading B, as back-end.** At 45% neither city closes. At 50% Compton closes only with at most $301 a month of other debt; Lynwood does not close.
+- **Framing.** "Unreachable" is a 30% statement. The accurate line is: out of reach at 30%; at 45% to 50% a household at the cap is at the margin, and whether it qualifies turns on its other debts. Reachable is not affordable.
+- The held-out test is used up; this is a sensitivity, and the preregistered comparison stays at 30% and 43%. DPA not modeled. `DTI-SENSITIVITY.md`, `analysis/dti_sensitivity.py`, `tests/test_dti_sensitivity.py`.
+
+---
+
 ## 2026-12-03 (held-out run): Lynwood confirms the Compton headline (CONFIRMATORY)
 
 - **Match at both ratios.** At the 25th-percentile home and HUD low cap, Lynwood needs $222,420 at 30% (1.67x, unreachable in every cell) and $155,176 at 43% (1.16x, mixed). Compton under the same Amendment 4 rules: 1.58x unreachable and 1.10x mixed. Same labels, so the preregistered test passes. `HELD-OUT-RESULT.md`, full report `NHS-CAP-SENSITIVITY-LYNWOOD.md`.
