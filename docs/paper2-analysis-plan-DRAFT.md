@@ -55,10 +55,18 @@ stated before in this setting before calling it a contribution.
 3. **Secondary:** for each group, residual shift, repeat-sales noise sd, and model error sd
    from `bsr.coverage_audit`. BSR appears in an appendix only.
 
-**[DECIDE] Groups.** Recommended: tract share Black and share Hispanic, from ACS, as separate
-analyses, comparing top and bottom quartile tracts. Tract income as secondary. The file has
-tract IDs and ACS income but no race, so race needs a Census join. These are neighborhood
-measures and say nothing about an individual owner.
+**Groups (decided 2026-12-22: race, then income).**
+
+- **Primary:** tract share Black and tract share Hispanic (ACS table B03002), as two separate
+  analyses. Each compares sales in the top and bottom quartile of tracts.
+- **Secondary:** tract median household income, same quartile design, labeled secondary
+  everywhere it appears.
+- Quartiles are cut over tracts, separately in the development and confirmation test periods.
+- The file already links each sale to a tract and an ACS 5-year vintage: the sale year for 2016
+  to 2023, and 2023 for 2024 sales. Join race on those same two fields, because tract
+  boundaries changed in 2020 and a single vintage would mismatch part of the sample.
+- The file has ACS income but no race. These are neighborhood measures and say nothing about an
+  individual owner.
 
 **[DECIDE] Smallest gap that matters.** Recommended: 0.02 log points (about 2% of value).
 
