@@ -1,28 +1,40 @@
-"""Benchmark Sensitivity Ratio (BSR).
+"""How much does a measured disparity depend on the benchmark?
 
-A disparity estimate is only as good as the benchmark it is measured against.
 When no ground truth exists -- as with home values, where every candidate
-benchmark (sale price, appraised value, a model's own fit) is itself contested
--- the same data can yield disparity estimates that differ in magnitude and
-even in sign depending on which benchmark the analyst picked.
+benchmark (sale price, assessed value, a repeat-sales index) is contested -- the
+same predictions can yield disparity estimates that differ in size and even in
+sign. This module reports that dependence.
 
-BSR quantifies that fragility:
+Lead with, in this order:
 
-    BSR = max_b |D(b)| / min_b |D(b)|
+1. every per-benchmark estimate ``D(b)`` with its interval;
+2. the range ``max_b D(b) - min_b D(b)``, in the units of the disparity;
+3. the envelope, the union of the per-benchmark intervals;
+4. the direction, stated only when every interval excludes zero on the same side.
 
-over a class B of individually defensible benchmarks. BSR near 1 means the
-finding is robust to benchmark choice. A large BSR, or a sign flip across B,
-means the finding is a property of the benchmark rather than of the world.
+The Benchmark Sensitivity Ratio, ``max_b |D(b)| / min_b |D(b)|``, is a secondary
+descriptor. It is not a robustness measure: it diverges as any single estimate
+approaches zero, so an accurate model can score worse than a biased one, and it
+is not monotonic in the size of a real bias (``examples/stress_test.py``). With
+intervals available it is reported only when every estimate is distinguishable from
+zero.
 
-The construction follows the Leakage Inflation Ratio (Chan, Husain & Si), which
-applies the same idea to train/test split regimes in time-series forecasting:
-compute one metric under two or more regimes, and let the ratio expose that the
-metric was measuring the regime.
+With log errors the difference between two benchmarks' estimates does not depend
+on the model: the prediction cancels, leaving the group gap in ``log(b2 / b1)``.
+The range is therefore a property of the benchmarks and the sample. It is the
+smallest disparity an audit using that class can resolve, not a score for a model.
+
+None of this says which benchmark is right. Benchmarks can agree and all be
+wrong, and they can disagree because one of them is bad.
+
+The ratio follows the Leakage Inflation Ratio (Chan, Husain & Si), which applies
+the same idea to train/test split regimes in time-series forecasting.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from itertools import combinations
 from typing import Mapping
 
 import numpy as np
@@ -36,7 +48,9 @@ def disparity(measure, group, focal=1, reference=0):
     Parameters
     ----------
     measure : array_like
-        Per-observation error measure, e.g. ``pred / sale_price - 1``.
+        Per-observation error measure, e.g. ``log(pred) - log(sale_price)``.
+        Prefer logs: the mean of ``pred / sale_price - 1`` is pushed upward by
+        noise in ``sale_price``, so unequal noise alone creates a disparity.
     group : array_like
         Group label per observation.
     focal, reference : hashable
@@ -82,42 +96,155 @@ def benchmark_sensitivity_ratio(estimates, tol=1e-12):
 
 @dataclass
 class SensitivityReport:
-    """Result of :func:`sensitivity_report`."""
+    """Result of :func:`sensitivity_report`.
+
+    Interval fields are empty when the report was built with ``n_boot=0``.
+    """
 
     estimates: dict = field(default_factory=dict)
     bsr: float = float("nan")
     sign_flip: bool = False
     lo: float = float("nan")
     hi: float = float("nan")
-
-    def __str__(self) -> str:
-        width = max((len(k) for k in self.estimates), default=0)
-        lines = [f"  {k:<{width}}  {v:+.4f}" for k, v in self.estimates.items()]
-        lines.append("  " + "-" * (width + 10))
-        lines.append(f"  {'range':<{width}}  {self.lo:+.4f} to {self.hi:+.4f}")
-        lines.append(f"  {'sign flips':<{width}}  {'YES' if self.sign_flip else 'no'}")
-        lines.append(f"  {'BSR':<{width}}  {self.bsr:.2f}")
-        return "\n".join(lines)
+    intervals: dict = field(default_factory=dict)
+    contrasts: dict = field(default_factory=dict)
+    level: float = 0.95
 
     @property
-    def robust(self) -> bool:
-        """True when the finding survives benchmark choice by a conventional reading.
+    def range(self) -> float:
+        """Largest minus smallest signed estimate, in the units of the disparity."""
+        return self.hi - self.lo
 
-        Heuristic, not a test: BSR under 2 and no sign flip. Report the full
-        specification curve alongside this; do not let one boolean stand in for it.
+    @property
+    def envelope(self) -> tuple:
+        """Union of the per-benchmark intervals.
+
+        If at least one benchmark in the class is valid, this covers the
+        disparity it identifies at ``level`` or better, without saying which
+        benchmark that is. If none is valid it covers nothing in particular.
         """
-        return (not self.sign_flip) and self.bsr < 2.0
+        if not self.intervals:
+            return (float("nan"), float("nan"))
+        return (
+            min(lo for lo, _ in self.intervals.values()),
+            max(hi for _, hi in self.intervals.values()),
+        )
+
+    @property
+    def direction(self) -> str:
+        """What the class supports about the sign of the disparity.
+
+        ``"positive"`` / ``"negative"``: every interval is on that side of zero.
+        ``"conflict"``: one interval is wholly above zero and another wholly below.
+        ``"inconclusive"``: anything else.
+        ``"not assessed"``: no intervals were computed.
+        """
+        if not self.intervals:
+            return "not assessed"
+        above = [lo > 0 for lo, _ in self.intervals.values()]
+        below = [hi < 0 for _, hi in self.intervals.values()]
+        if all(above):
+            return "positive"
+        if all(below):
+            return "negative"
+        if any(above) and any(below):
+            return "conflict"
+        return "inconclusive"
+
+    def __str__(self) -> str:
+        width = max([len(k) for k in self.estimates] + [len("direction")])
+        lines = []
+        for k, v in self.estimates.items():
+            ci = self.intervals.get(k)
+            lines.append(f"  {k:<{width}}  {v:+.4f}" + (f"  [{ci[0]:+.4f}, {ci[1]:+.4f}]" if ci else ""))
+        lines.append("  " + "-" * (width + 10))
+        lines.append(f"  {'range':<{width}}  {self.range:.4f}  ({self.lo:+.4f} to {self.hi:+.4f})")
+        if self.intervals:
+            lo, hi = self.envelope
+            lines.append(f"  {'envelope':<{width}}  [{lo:+.4f}, {hi:+.4f}]")
+            for (a, b), (lo, hi) in self.contrasts.items():
+                diff = self.estimates[a] - self.estimates[b]
+                lines.append(f"  difference, {a} minus {b}: {diff:+.4f}  [{lo:+.4f}, {hi:+.4f}]")
+        lines.append(f"  {'direction':<{width}}  {self.direction}")
+        bsr = "undefined (an estimate is not distinguishable from zero)" if np.isnan(self.bsr) else f"{self.bsr:.2f}"
+        lines.append(f"  {'BSR':<{width}}  {bsr}")
+        return "\n".join(lines)
 
 
-def sensitivity_report(benchmarks: Mapping[str, np.ndarray], group, focal=1, reference=0):
-    """Compute per-benchmark disparities, the range, sign-flip flag, and BSR.
+def _bootstrap_disparities(measures, group, focal, reference, cluster, n_boot, seed):
+    """Bootstrap draws of every disparity, resampling clusters jointly.
+
+    The same resampled clusters are used for all benchmarks, so differences
+    between benchmarks keep their covariance. Returns ``(n_boot, n_benchmarks)``.
+    """
+    group = np.asarray(group)
+    n = group.size
+    if cluster is None:
+        idx, n_clusters = np.arange(n), n
+    else:
+        cluster = np.asarray(cluster)
+        if cluster.shape != group.shape:
+            raise ValueError("cluster must have one label per observation")
+        labels, idx = np.unique(cluster, return_inverse=True)
+        n_clusters = labels.size
+    if n_clusters < 2:
+        raise ValueError("need at least two clusters to bootstrap")
+
+    # Per-cluster sums, so each draw is a weighted sum rather than a re-index.
+    def totals(value):
+        mask = group == value
+        count = np.bincount(idx[mask], minlength=n_clusters).astype(float)
+        sums = np.column_stack(
+            [np.bincount(idx[mask], weights=m[mask], minlength=n_clusters) for m in measures]
+        )
+        return count, sums
+
+    n_f, s_f = totals(focal)
+    n_r, s_r = totals(reference)
+    rng = np.random.default_rng(seed)
+    draws = np.empty((n_boot, len(measures)))
+    for i in range(n_boot):
+        w = np.bincount(rng.integers(0, n_clusters, n_clusters), minlength=n_clusters).astype(float)
+        cf, cr = w @ n_f, w @ n_r
+        if cf == 0 or cr == 0:
+            raise ValueError("a bootstrap draw had an empty group: too few clusters per group")
+        draws[i] = (w @ s_f) / cf - (w @ s_r) / cr
+    return draws
+
+
+def sensitivity_report(
+    benchmarks: Mapping[str, np.ndarray],
+    group,
+    focal=1,
+    reference=0,
+    *,
+    cluster=None,
+    n_boot=0,
+    level=0.95,
+    seed=0,
+):
+    """Per-benchmark disparities, their range, and (optionally) intervals.
 
     Parameters
     ----------
     benchmarks : mapping of str to array_like
-        Name -> per-observation error measure under that benchmark.
+        Name -> per-observation error measure under that benchmark. Include only
+        reference standards that are not transformations of one another.
     group, focal, reference
         Passed through to :func:`disparity`.
+    cluster : array_like, optional
+        Cluster label per observation (e.g. census tract). Whole clusters are
+        resampled. Without it observations are treated as independent, which is
+        too optimistic for homes that share a neighborhood.
+    n_boot : int
+        Bootstrap draws. ``0`` gives point estimates only; use 1000 or more for
+        anything reported.
+    level : float
+        Interval level. Intervals are percentile, each at this level, with no
+        multiplicity correction. They hold the predictions fixed, so they do not
+        include uncertainty from refitting the model.
+    seed : int
+        Bootstrap seed.
 
     Returns
     -------
@@ -125,12 +252,40 @@ def sensitivity_report(benchmarks: Mapping[str, np.ndarray], group, focal=1, ref
     """
     if not benchmarks:
         raise ValueError("need at least one benchmark")
-    ests = {name: disparity(m, group, focal, reference) for name, m in benchmarks.items()}
+    if not 0 < level < 1:
+        raise ValueError("level must be between 0 and 1")
+    if n_boot < 0:
+        raise ValueError("n_boot must be non-negative")
+    names = list(benchmarks)
+    measures = [np.asarray(benchmarks[k], dtype=float) for k in names]
+    ests = {k: disparity(m, group, focal, reference) for k, m in zip(names, measures)}
     vals = np.array(list(ests.values()), dtype=float)
+    bsr = benchmark_sensitivity_ratio(vals)
+
+    intervals, contrasts = {}, {}
+    if n_boot:
+        draws = _bootstrap_disparities(measures, group, focal, reference, cluster, n_boot, seed)
+        q = [(1 - level) / 2, (1 + level) / 2]
+
+        def interval(x):
+            lo, hi = np.quantile(x, q)
+            return (float(lo), float(hi))
+
+        intervals = {k: interval(draws[:, j]) for j, k in enumerate(names)}
+        contrasts = {
+            (names[a], names[b]): interval(draws[:, a] - draws[:, b])
+            for a, b in combinations(range(len(names)), 2)
+        }
+        if any(lo <= 0 <= hi for lo, hi in intervals.values()):
+            bsr = float("nan")
+
     return SensitivityReport(
         estimates=ests,
-        bsr=benchmark_sensitivity_ratio(vals),
+        bsr=bsr,
         sign_flip=bool(vals.min() < 0 < vals.max()),
         lo=float(vals.min()),
         hi=float(vals.max()),
+        intervals=intervals,
+        contrasts=contrasts,
+        level=level,
     )

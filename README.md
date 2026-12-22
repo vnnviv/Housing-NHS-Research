@@ -10,9 +10,11 @@ The Compton scenario analysis was built working with Neighborhood Housing Servic
 
 Two diagnostics for disparity estimates that depend on a benchmark nobody can observe. Full argument and usage: [module README](benchmark-sensitivity/README.md).
 
-**Benchmark Sensitivity Ratio (BSR)** measures how much a disparity estimate depends on the benchmark chosen. On synthetic data with zero true disparity by construction, recorded sale price and county assessed value give estimates that differ by a factor of 3.05 to 4.95 across 50 draws (seed `20260905`: +2.9% vs +13.6%). An earlier four-benchmark version (BSR 7.97, sign flip) is not the headline, because two of the four benchmarks were not independent. See [`FINDINGS.md`](FINDINGS.md).
+**Benchmark sensitivity** reports a disparity under each defensible benchmark, with intervals, the range between them, and a direction only when all of them agree. The Benchmark Sensitivity Ratio (BSR) is now a secondary figure, because it blows up when any estimate is near zero.
 
-**Conformal coverage auditing** checks, without assuming any true value, whether calibrated prediction intervals contain the prices homes actually sold for, by subgroup. Same seed: 87.5% marginal coverage hides 93.2% vs 81.7% by group. Across 50 draws, median coverage is 94.5% and 85.7%, and the gap never falls below 4.8 points.
+**Conformal coverage auditing** checks whether calibrated prediction intervals contain actual sale prices equally often in each subgroup, and splits a gap into shift, model error and sale noise. A gap alone does not show the model failed.
+
+All results so far are synthetic, and the size of the disagreement between benchmarks is an assumption of the simulation. Earlier claims here said otherwise and were corrected on 2026-12-22; see [`FINDINGS.md`](FINDINGS.md). Draft plan for real data: [`docs/paper2-analysis-plan-DRAFT.md`](docs/paper2-analysis-plan-DRAFT.md).
 
 ```bash
 cd benchmark-sensitivity
@@ -46,7 +48,7 @@ A separate affordability analysis for Compton, CA. It is scenario modeling, not 
 
 ## Status
 
-Early-stage. The synthetic demonstration is reproducible under seed `20260905`. The BSR and coverage modules have not been run on real parcel data, and the scenario analysis does not feed them. The Q5 roll analysis uses real parcel data but is descriptive. No empirical claim about algorithmic bias in any real housing market is made or implied.
+Early-stage. The synthetic demonstration is reproducible under seed `20260905`. The benchmark-sensitivity and coverage modules have not been run on real parcel data, and the scenario analysis does not feed them. The Q5 roll analysis uses real parcel data but is descriptive. No empirical claim about algorithmic bias in any real housing market is made or implied.
 
 ## License
 

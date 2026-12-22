@@ -1,5 +1,8 @@
 """Multi-seed robustness harness for the benchmark-sensitivity demonstration.
 
+Kept to reproduce the FINDINGS.md entry of 2026-09-08. That entry's reading was
+corrected on 2026-12-22: use stress_test.py for current results.
+
 Runs the full pipeline — simulate, fit the misspecified AVM, compute the four
 disparity estimates, run the BSR and the coverage audit — across many draws,
 then reports the distribution of BSR, sign-flip rate, coverage, and the
@@ -27,7 +30,7 @@ N = 4000
 
 
 def simulate(n=N, seed=20260905):
-    """Synthetic county with zero true disparity by construction."""
+    """Synthetic county with one valuation function for both groups."""
     rng = np.random.default_rng(seed)
     group = rng.integers(0, 2, n)
     sqft = rng.normal(1650 - 180 * group, 320, n).clip(600)

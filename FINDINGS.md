@@ -4,6 +4,20 @@ Dated log of results and corrections, newest first. BSR and coverage results are
 
 ---
 
+## 2026-12-22: Corrections to the BSR and coverage claims (synthetic)
+
+Controls with known answers (`benchmark-sensitivity/examples/stress_test.py`, 200 draws, log errors) contradict three earlier claims.
+
+- **Withdrawn: the 3.05 to 4.95 factor as a finding.** It follows from the extra 0.09 assessment lag typed into the simulation. Raw BSR is 1.12 with no extra lag, 1.93 at 0.03, 2.85 at 0.06, 3.80 at 0.09 and 5.71 at 0.15. The simulation shows how the tool behaves, not how much real benchmarks disagree.
+- **Withdrawn: a high BSR means a fragile finding.** A perfect model has a median raw BSR of 27. As real bias grows the ratio goes 3.80, 16.92, 3.93, 3.13, 2.13. The range, intervals and a direction label replace it as the headline; the BSR is withheld when an estimate cannot be told apart from zero.
+- **Withdrawn: undercoverage means the model fails for that group** (2026-09-08 entry). A perfect model gives 99% and 82% coverage, only because group B's sales are noisier. With equal noise an imperfect model gives 90% and 90%. The audit now separates shift, model error and sale noise, and needs an outside noise estimate to do the last split. It is not benchmark-free, since it uses sale price.
+- **Clarified: "zero disparity by construction".** True of the process that generates values. The fitted model has a disparity of about +0.031 against true value, because it cannot see quality.
+- **New: in logs, the gap between two benchmarks does not depend on the model.** The prediction cancels. The range stayed at 0.089 to 0.090 across every model and bias level with the default lag. It is a resolution limit for the audit, not a property of a model, so testing more models does not replicate it. Whether this has been stated before in this setting is not yet checked.
+- **Change of scale.** Current examples use log errors on held-out homes, so figures differ slightly from earlier entries.
+- **Real data.** Cook County's public model file was checked for counts, missing values and countywide medians only. Draft plan: `docs/paper2-analysis-plan-DRAFT.md`.
+
+---
+
 ## 2026-12-08: Debt-ratio sensitivity at 45% and 50% (SENSITIVITY ONLY)
 
 - **Why.** NHS (Lori Gay, email 2026-12-07): affordable programs qualify buyers at debt ratios up to 45% or 50%, not 30%. Fannie Mae Selling Guide B3-6-02 (04/02/2025, read 2026-12-08) caps total DTI, housing plus other debts, at 45% for manual underwriting with credit and reserve conditions and 50% through DU. So 45% and 50% are taken to be back-end ratios. That is an assumption; the email does not say.
@@ -149,6 +163,8 @@ Dated log of results and corrections, newest first. BSR and coverage results are
 ---
 
 ## 2026-09-08: Multi-seed robustness, and a limitation
+
+*Interpretation corrected on 2026-12-22, above. The numbers stand.*
 
 - 50 seeds: BSR median 5.57 (IQR 5.22 to 6.39, range 4.00 to 9.38), sign flips in 50 of 50, median smallest |estimate| 0.026. The original seed's 7.97 sits inside the range.
 - Coverage: group 0 median 94.5%, group 1 median 85.7% (below 88% in 48 of 50 seeds). The gap never falls below 4.8 points. Under-coverage means the model fails for that group. Over-coverage means wider, less precise intervals. Both are calibration failures.

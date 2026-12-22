@@ -1,6 +1,6 @@
-# Status: 2026-11-08
+# Status: 2026-12-22
 
-Where the work stands now. `FINDINGS.md` is the dated log.
+Where the work stands now. `FINDINGS.md` is the dated log. The 2026-12-22 update covers the valuation-model paper only; the affordability sections were last reviewed 2026-12-08 or earlier.
 
 ## Research question
 
@@ -12,14 +12,12 @@ The question is how much of a reported disparity comes from the benchmark the an
 
 Two diagnostics are implemented, tested and reproducible:
 
-- **Benchmark Sensitivity Ratio (BSR):** the largest over the smallest absolute disparity estimate across a class of defensible benchmarks, plus whether the sign changes.
-- **Conformal coverage auditing:** a benchmark-free check of whether calibrated prediction intervals contain realized sale prices at the advertised rate within each subgroup.
+- **Benchmark sensitivity:** the disparity under each defensible benchmark with intervals, the range, and a direction only when all intervals agree. The BSR is a secondary figure.
+- **Conformal coverage auditing:** whether prediction intervals contain sale prices equally often in each subgroup, with a gap split into shift, model error and sale noise. It uses sale price as its reference.
 
-Both are demonstrated on a synthetic negative control: true disparity is zero by construction and the valuation model is deliberately misspecified.
+Both were corrected on 2026-12-22 (`FINDINGS.md`). Three earlier claims are withdrawn: that the synthetic 3.05 to 4.95 factor is evidence about measurement (it follows from an assumed assessment lag), that a high BSR marks a fragile finding, and that undercoverage shows model failure.
 
-> Across 50 negative-control draws, two independently defensible reference standards produced disparity estimates differing by a factor of 3.05 to 4.95 on data containing no disparity by construction.
-
-On the same draws, one group is over-covered (median 94.5%) and the other under-covered (median 85.7%), and the gap never falls below 4.8 points.
+Real data is now located: the Cook County Assessor's public model files hold sale prices, assessed values and features for 384,706 usable sales, 2016 to 2024. No group comparison has been run. Draft plan: `docs/paper2-analysis-plan-DRAFT.md`.
 
 Separately, a Compton scenario analysis (real Assessor values, placeholder inputs) finds that at the median price 91% to 94% of the assistance a household needs is an income gap, not a cash gap. See `FINDINGS.md` (2026-10-14). It does not feed the BSR or coverage modules.
 
@@ -43,7 +41,8 @@ Since 2026-10-28, work on real public data:
 
 - The BSR and coverage modules have never been run on real parcel records or recorded sales.
 - Q5 shows assessed value is not usable as a benchmark, feature or target for the study regions, even with tenure matched. Any benchmark class built from Assessor data needs an explicit model of the price path.
-- On county data the benchmark class may hold fewer than two independent standards. Recent assessed values sit close to sale prices, and appraisals are reported to anchor to contract price. If so, the BSR is undefined there and coverage carries the analysis.
+- Synthetic results show how the tools behave, not how large benchmark disagreement is in any real market.
+- On county data the benchmark class may hold fewer than two independent standards. Recent assessed values sit close to sale prices, and appraisals are reported to anchor to contract price. Coverage does not solve this, since its reference is also sale price.
 - Two of the four original benchmarks weren't independent, so the headline uses two. See `FINDINGS.md` (2026-09-08).
 - The scenario analysis uses placeholder savings and closing costs, dated program amounts, and filtered Assessor values as a price proxy. The round-value filter is a heuristic and should be reported with and without.
 - Q5's study regions are ZIP lists plus a 50% tract rule, set before outcomes but not preregistered. The county ACS layer used for tract demographics does not state its survey year.
@@ -61,8 +60,7 @@ In order. Items 1 to 4 are short and unblock the rest.
 6. **Q3: buyer income versus resident income by tract** (HMDA buyer income over ACS owner-household income). State in the first line that HMDA excludes cash and investor buyers.
 7. **Q1, one reading:** is there any public CalHFA report on when funds ran out or reservations by income band? If not, it becomes one question for practitioner review and ends.
 8. **Only if time remains, Q2:** do buyer incomes bunch just under the limit? Test both cutoffs (first mortgage and Dream For All). Cut this first.
-9. Benchmark design, carried over: decide in writing which real-data benchmarks are independent enough to share a class; define the BSR over distinct reference standards only; add a repeat-sales standard; report interval width beside coverage; document the near-zero denominator rule.
-10. Commit the identification strategy and disaggregation plan before modeling outcomes on recorded sales.
+9. Valuation-model paper: settle the open items in `docs/paper2-analysis-plan-DRAFT.md` and commit it before any group comparison on recorded sales.
 
 ## Open questions
 
@@ -76,14 +74,15 @@ Public sources only. No confidential or client-level data belongs in this reposi
 
 | Source | State |
 | --- | --- |
-| Synthetic generator (`examples/synthetic_demo.py`) | In use; all BSR and coverage results |
+| Synthetic generator (`examples/synthetic_demo.py`) | In use; all benchmark-sensitivity and coverage results |
 | HUD income limit methodology (FY23, FY25, FY26) and CFPB AVM guide | Converted to markdown in `sources/` |
 | Compton assessed values, 2025-26 transfers (`analysis/data/compton_sales_2025_2026.csv`) | Pulled 2026-09-18 from the LA County Assessor roll. Base-year assessed values, not sale prices. Scenario analysis only |
 | Scenario workbook and assistance-sizing model | Built on the Compton data, HUD/HCD income limits, a Freddie Mac PMMS rate (7.40%, 2026-10-08) and mortgage insurance rate cards |
 | HMDA 2024-25 loan-level data, LA County | In use (`HMDA-VALIDATION.md`, Q5). Downloaded by the scripts, not stored |
 | 2026 Assessor roll, single-family parcels in the study ZIPs | In use for Q5. Pulled from LA County's ArcGIS Online layer by `analysis/prop13_gap.py`; tract results in `analysis/data/q5_tracts.csv` |
 | ACS B03002 tract race and ethnicity | In use for Q5, from LA County's ACS layer (survey year not stated; verify) |
-| Recorded sale prices for the study regions | Not yet obtained |
+| Cook County Assessor model training data, 2025 file | Located and checked for counts, missing values and countywide medians only (2026-12-22). Not stored here; contains names and addresses |
+| Recorded sale prices for the LA study regions | Not yet obtained |
 
 To convert source PDFs, run `python convert.py <pdf paths>` (needs `pip install pymupdf`). The PDFs themselves aren't stored here.
 
@@ -93,7 +92,8 @@ To convert source PDFs, run `python convert.py <pdf paths>` (needs `pip install 
 cd benchmark-sensitivity
 pip install -e .
 python examples/synthetic_demo.py                       # single seed
-python examples/multi_seed.py --n-seeds 50              # distribution
+python examples/stress_test.py                          # controls with known answers
+python examples/multi_seed.py --n-seeds 50              # 2026-09-08 results, superseded
 pytest
 ```
 

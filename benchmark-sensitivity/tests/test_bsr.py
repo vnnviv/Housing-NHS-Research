@@ -7,6 +7,7 @@ from bsr import (
     coverage_audit,
     coverage_by_group,
     disparity,
+    repeat_sales_noise_sd,
     sensitivity_report,
 )
 
@@ -58,17 +59,64 @@ def test_report_detects_sign_flip():
     down = np.where(g == 1, 0.0, 1.0)
     rep = sensitivity_report({"a": up, "b": down}, g)
     assert rep.sign_flip is True
-    assert rep.robust is False
 
 
-def test_report_marks_agreeing_benchmarks_robust():
-    g = np.repeat([0, 1], 50)
-    a = np.where(g == 1, 0.10, 0.0)
-    b = np.where(g == 1, 0.11, 0.0)
-    rep = sensitivity_report({"a": a, "b": b}, g)
-    assert rep.sign_flip is False
-    assert rep.bsr == pytest.approx(1.1)
-    assert rep.robust is True
+def _two_benchmarks(d_a, d_b, n=2000, sd=0.1, seed=0):
+    rng = np.random.default_rng(seed)
+    g = np.repeat([0, 1], n // 2)
+    return {"a": d_a * g + rng.normal(0, sd, n), "b": d_b * g + rng.normal(0, sd, n)}, g
+
+
+def test_direction_is_not_assessed_without_intervals():
+    b, g = _two_benchmarks(0.1, 0.11)
+    assert sensitivity_report(b, g).direction == "not assessed"
+
+
+@pytest.mark.parametrize(
+    "d_a, d_b, expected",
+    [(0.1, 0.2, "positive"), (-0.1, -0.2, "negative"), (0.1, -0.1, "conflict"), (0.0, 0.1, "inconclusive")],
+)
+def test_direction(d_a, d_b, expected):
+    b, g = _two_benchmarks(d_a, d_b)
+    rep = sensitivity_report(b, g, n_boot=300)
+    assert rep.direction == expected
+    assert rep.range == pytest.approx(rep.hi - rep.lo)
+
+
+def test_bsr_is_withheld_when_an_estimate_is_indistinguishable_from_zero():
+    b, g = _two_benchmarks(0.0, 0.1)
+    assert np.isfinite(sensitivity_report(b, g).bsr)
+    assert np.isnan(sensitivity_report(b, g, n_boot=300).bsr)
+
+
+def test_envelope_spans_every_interval_and_contrast_is_signed():
+    b, g = _two_benchmarks(0.1, 0.2)
+    rep = sensitivity_report(b, g, n_boot=300)
+    assert rep.envelope == (rep.intervals["a"][0], rep.intervals["b"][1])
+    lo, hi = rep.contrasts[("a", "b")]
+    assert lo < -0.1 < hi < 0
+
+
+def test_iid_bootstrap_matches_the_textbook_standard_error():
+    b, g = _two_benchmarks(0.1, 0.2, n=4000, sd=0.1)
+    lo, hi = sensitivity_report(b, g, n_boot=2000).intervals["a"]
+    expected = 2 * 1.96 * 0.1 * np.sqrt(2 / 2000)
+    assert hi - lo == pytest.approx(expected, rel=0.1)
+
+
+def test_clustered_intervals_are_wider_when_errors_are_shared():
+    rng = np.random.default_rng(3)
+    tract = np.repeat(np.arange(100), 40)
+    g = tract % 2
+    m = rng.normal(0, 0.1, 100)[tract] + rng.normal(0, 0.1, tract.size)
+    width = lambda **k: np.subtract(*sensitivity_report({"a": m}, g, n_boot=500, **k).intervals["a"][::-1])
+    assert width(cluster=tract) > 3 * width()
+
+
+def test_bootstrap_rejects_a_single_cluster():
+    b, g = _two_benchmarks(0.1, 0.1)
+    with pytest.raises(ValueError):
+        sensitivity_report(b, g, n_boot=10, cluster=np.zeros(g.size))
 
 
 def test_report_requires_a_benchmark():
@@ -121,3 +169,70 @@ def test_audit_reports_no_spread_when_groups_are_alike():
     cal, test = slice(0, n // 2), slice(n // 2, None)
     rep = coverage_audit(y[cal], pred[cal], y[test], pred[test], group[test], alpha=0.10)
     assert rep.spread < 0.05
+
+
+def _audit_known_noise(shift=0.0, model_sd=(0.0, 0.0), noise=(0.07, 0.13), n=40000, supply=True):
+    rng = np.random.default_rng(4)
+    g = rng.integers(0, 2, n)
+    y = rng.normal(0, np.array(noise)[g])
+    pred = shift * g + rng.normal(0, 1, n) * np.array(model_sd)[g]
+    h = n // 2
+    return coverage_audit(y[:h], pred[:h], y[h:], pred[h:], g[h:],
+                          noise_sd=dict(enumerate(noise)) if supply else None)
+
+
+def test_perfect_model_is_undercovered_by_noise_alone():
+    # Regression test: this gap was once documented as evidence of model failure.
+    rep = _audit_known_noise()
+    assert rep.coverage[1] < 0.86
+    assert rep.coverage[1] == pytest.approx(rep.noise_only[1], abs=0.01)
+    assert rep.model_sd[1] < 0.02
+
+
+def test_audit_separates_model_error_from_noise():
+    rep = _audit_known_noise(model_sd=(0.05, 0.15))
+    assert rep.model_sd[0] == pytest.approx(0.05, abs=0.01)
+    assert rep.model_sd[1] == pytest.approx(0.15, abs=0.01)
+    assert rep.coverage[1] < rep.noise_only[1] - 0.05
+
+
+def test_audit_reports_shift_and_recentering():
+    rep = _audit_known_noise(shift=-0.2, noise=(0.1, 0.1))
+    assert rep.shift[1] == pytest.approx(0.2, abs=0.01)
+    assert rep.recentered[1] > rep.coverage[1] + 0.05
+
+
+def test_audit_does_not_attribute_cause_without_a_noise_estimate():
+    rep = _audit_known_noise(supply=False)
+    assert rep.model_sd == {} and "cause not identified" in str(rep)
+
+
+def test_audit_requires_noise_for_every_group():
+    z = np.zeros(4)
+    with pytest.raises(ValueError):
+        coverage_audit(z, z, z, z, np.array([0, 0, 1, 1]), noise_sd={0: 0.1})
+
+
+def test_repeat_sales_recovers_noise_and_ignores_drift():
+    rng = np.random.default_rng(5)
+    n = 50000
+    t = rng.uniform(0.5, 8, n)
+    d = rng.normal(0, np.sqrt(2 * 0.13**2 + 0.004 * t))
+    assert repeat_sales_noise_sd(d, t) == pytest.approx(0.13, abs=0.01)
+
+
+def test_repeat_sales_requires_varying_gaps():
+    with pytest.raises(ValueError):
+        repeat_sales_noise_sd(np.ones(5), np.ones(5))
+
+
+def test_log_contrast_between_benchmarks_does_not_depend_on_the_model():
+    # D(b1) - D(b2) = group gap in log(b2 / b1). The prediction cancels.
+    rng = np.random.default_rng(6)
+    n = 1000
+    g = rng.integers(0, 2, n)
+    log_sale, log_assessed = rng.normal(12, 1, n), rng.normal(12, 1, n)
+    expected = disparity(log_assessed - log_sale, g)
+    for pred in (np.zeros(n), rng.normal(12, 2, n) + g):
+        rep = sensitivity_report({"s": pred - log_sale, "a": pred - log_assessed}, g)
+        assert rep.estimates["s"] - rep.estimates["a"] == pytest.approx(expected)
