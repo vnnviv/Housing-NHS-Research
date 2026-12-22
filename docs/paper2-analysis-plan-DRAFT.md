@@ -1,7 +1,7 @@
 # DRAFT: Analysis plan for Paper 2 (benchmark choice in AVM audits, Cook County)
 
-**Status: DRAFT, 2026-12-22. Not in effect.** Items marked **[DECIDE]** are open. Date and
-commit the final version before computing any group difference on real sales. This plan is
+**Status: DRAFT, 2026-12-22. Not in effect.** All design choices are made; the
+checks in section 11 are not finished. Date and commit the final version before computing any group difference on real sales. This plan is
 separate from `ANALYSIS-PLAN.md`, which governs the affordability work.
 
 ## 1. Question
@@ -77,7 +77,7 @@ stated before in this setting before calling it a contribution.
 - These are neighborhood measures and say nothing about an individual owner.
 
 Sales available after the section 7 filters. "Repeat" means an earlier sale of the same home at
-least one year before; the renovation exclusion will lower it.
+least one year before; dropping flagged renovations will lower it slightly.
 
 | Tract group | 2020-21 tracts | Sales | Repeat | 2023-24 tracts | Sales | Repeat |
 |---|---|---|---|---|---|---|
@@ -88,7 +88,8 @@ least one year before; the renovation exclusion will lower it.
 
 Every sale matched a tract. The file starts in 2016, so repeat pairs span at most nine years.
 
-**[DECIDE] Smallest gap that matters.** Recommended: 0.02 log points (about 2% of value).
+**Smallest gap that matters (decided 2026-12-22):** 0.02 log points, about 2% of value. A
+judgment, not a standard taken from the literature. Report results at 0.01 and 0.05 beside it.
 
 ## 5. Benchmarks
 
@@ -102,9 +103,29 @@ These are not independent. The paper says so and shows results by reassessment e
 
 - All benchmarks are compared on the **same homes** (those with all three). Report sale price
   and assessed value on the full sample too, to show what the restriction changes.
-- **[DECIDE] Index.** Recommended: one index per region (City, North, South), estimated without
+- **Index (decided 2026-12-22):** one per region (City, North, South), estimated without
   test-period homes' own pairs. A tract-group index would absorb the difference being studied.
-- Exclude repeat pairs less than one year apart and those with a recorded renovation between.
+  This choice has a cost: if prices in one group's neighborhoods grew faster than the region,
+  that growth appears as a gap between the repeat-sale and sale-price benchmarks. Always report
+  the version with a separate index per tract group beside it. The distance between the two
+  shows how much of the gap is neighborhood growth.
+- **Assessed value** is `meta_1yr_pri_board_tot`, the final value for the tax year before the
+  sale. Checked: it equals the prior year's `meta_board_tot` in every one of 24,992 parcel-years
+  that could be compared. It is the value **after appeals**, so it mixes the assessor's estimate
+  with who appealed. The common 10% assessment level cancels in a log group difference.
+- **The age of that value differs by region.** Regions are reassessed every three years on
+  different schedules. Regions also differ in racial makeup, so report years since reassessment
+  by group and repeat Primary A within region.
+- **2020-21 uses 2019 and 2020 values, set before the countywide model** introduced with the 2021
+  Chicago reassessment. 2023-24 mostly uses values from it, except South homes sold in 2023. The
+  two test periods are therefore different settings, and a difference between them is not a
+  failed replication by itself.
+- **Repeat pairs** are at least one year apart. CCAO already drops repeat sales within 365 days,
+  multi-parcel sales and sales under $10,000.
+- **Renovations cannot be reliably removed.** The file's flag marks only 972 of 413,289 rows
+  (0.2%). Drop flagged homes, and as a sensitivity drop pairs whose price changed by more than
+  35% a year in logs. Do not use that rule in the main result: it filters on price, so it could
+  act differently by group.
 
 ## 6. Models
 
@@ -151,9 +172,13 @@ recorded sale prices for one are in hand by 2027-03-15.
 
 ## 11. Before this is committed
 
-- [ ] Settle the **[DECIDE]** items, ideally with a mentor
+- [x] Settle the design choices (2026-12-22)
+- [ ] Have a mentor review the choices, before results if possible
 - [ ] Read arXiv 2611.11783 and 2611.27009 (both use Cook County) and write one paragraph each
       on how this differs
 - [ ] Search for prior statements of the identity in section 3
-- [ ] Confirm which year's assessment each value column holds and when it took effect
-- [ ] Confirm the data licence and terms
+- [x] Confirm which year's assessment the prior-year column holds (section 5)
+- [ ] Confirm when final (Board of Review) values are published, since a January sale may precede
+      the prior year's final value
+- [ ] Read the terms of use for Cook County's data. The model code is AGPL-3; no data licence
+      was found in the sources checked so far

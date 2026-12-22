@@ -60,7 +60,7 @@ In order. Items 1 to 4 are short and unblock the rest.
 6. **Q3: buyer income versus resident income by tract** (HMDA buyer income over ACS owner-household income). State in the first line that HMDA excludes cash and investor buyers.
 7. **Q1, one reading:** is there any public CalHFA report on when funds ran out or reservations by income band? If not, it becomes one question for practitioner review and ends.
 8. **Only if time remains, Q2:** do buyer incomes bunch just under the limit? Test both cutoffs (first mortgage and Dream For All). Cut this first.
-9. Valuation-model paper: settle the open items in `docs/paper2-analysis-plan-DRAFT.md` and commit it before any group comparison on recorded sales.
+9. Valuation-model paper: finish the section 11 checks in `docs/paper2-analysis-plan-DRAFT.md` and commit it before any group comparison on recorded sales.
 
 ## Open questions
 
