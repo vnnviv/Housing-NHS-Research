@@ -16,7 +16,8 @@ Run:
   python analysis/avm_audit.py train2025.parquet                 # blinded
   python analysis/avm_audit.py train2025.parquet --placebo 500   # error-rate check
 
-Needs pandas, pyarrow and lightgbm.
+Needs pandas, pyarrow and lightgbm. To run several copies at once, set
+OMP_NUM_THREADS=1 first, or they will slow each other down badly.
 """
 import argparse
 import json
@@ -28,7 +29,7 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "benchmark-sensitivity"))
-from bsr import coverage_audit, repeat_sales_noise_sd, sensitivity_report  # noqa: E402
+from bsr import coverage_audit, sensitivity_report  # noqa: E402
 
 FINAL_PLAN = ROOT / "docs" / "paper2-analysis-plan.md"
 RACE = ROOT / "analysis" / "data" / "cook_tract_race.csv"
@@ -39,7 +40,9 @@ THRESHOLD = 0.02          # smallest gap that matters, log points
 LEVEL = 0.975             # two primary comparisons
 FOLDS = 5
 MAX_ANNUAL = 0.35         # sensitivity only
-BENCHMARKS = ["sale", "assessed", "repeat"]
+MIN_YEARS = 2             # between repeat sales; quicker resales are often flips
+BENCHMARKS = ["sale", "assessed"]              # primary, on every test sale
+WITH_REPEAT = ["sale", "assessed", "repeat"]   # secondary, on resold homes only
 PRIMARY = [("black", "white"), ("hispanic", "white")]
 SECONDARY = [("low_income", "high_income")]
 
@@ -103,7 +106,7 @@ def prepare(raw, keep_outliers=False):
     d["prior_log_sale"], d["prior_quarter"] = prior.log_sale, prior.quarter
     d["years_between"] = (d.date - prior.date).dt.days / 365.25
     renovated = d.char_recent_renovation.astype("boolean").fillna(False).astype(bool)
-    d["is_pair"] = (d.years_between >= 1) & ~renovated
+    d["can_pair"] = d.years_between.notna() & ~renovated
     return d, counts
 
 
@@ -160,13 +163,15 @@ def fit_index(change, q_from, q_to, n_quarters):
     return out
 
 
-def repeat_benchmark(d, segment, folds):
+def repeat_benchmark(d, segment, folds, min_years=MIN_YEARS):
     """Prior price moved to the sale quarter by the segment's index.
 
+    Pairs closer together than ``min_years`` get no benchmark and stay out of the index.
     Cross-fitted: a home's own pairs never enter the index applied to it.
     """
-    pairs = d[d.is_pair]
-    seg = np.asarray(segment)[d.is_pair.to_numpy()]
+    use_pair = d.can_pair & (d.years_between >= min_years)
+    pairs = d[use_pair]
+    seg = np.asarray(segment)[use_pair.to_numpy()]
     fold = pairs.meta_pin.map(folds).to_numpy()
     q0, q1 = pairs.prior_quarter.to_numpy().astype(int), pairs.quarter.to_numpy().astype(int)
     change = (pairs.log_sale - pairs.prior_log_sale).to_numpy()
@@ -319,22 +324,18 @@ def share_regression(test, table, n_boot=500, level=LEVEL, seed=0):
 
 
 def coverage(test, pred, group, seed=0):
-    """Coverage by group. Half the parcels calibrate and half are audited.
+    """Coverage and shift by group. Half the parcels calibrate and half are audited.
 
-    Noise comes from the repeat-sale gap after each group's own price growth.
+    The cause of a coverage gap is not identified: repeat sales in this file give an
+    unusable estimate of sale noise (plan, section 12).
     """
-    g = np.asarray(group)
-    noise = {}
-    for k in np.unique(g):
-        p = test[(g == k) & test.log_repeat_own.notna().to_numpy()]
-        noise[k] = repeat_sales_noise_sd(p.log_sale - p.log_repeat_own, p.years_between)
     pins = np.sort(test.meta_pin.unique())
     cal_pins = set(np.random.default_rng(seed).permutation(pins)[: len(pins) // 2])
     cal = test.meta_pin.isin(cal_pins).to_numpy()
     y = test.log_sale.to_numpy()
-    rep = coverage_audit(y[cal], pred[cal], y[~cal], pred[~cal], g[~cal], noise_sd=noise)
-    return {str(k): {"coverage": rep.coverage[k], "shift": rep.shift[k], "noise_sd": rep.noise_sd[k],
-                     "noise_only": rep.noise_only[k], "model_sd": rep.model_sd[k]} for k in noise}
+    rep = coverage_audit(y[cal], pred[cal], y[~cal], pred[~cal], np.asarray(group)[~cal])
+    return {str(k): {"coverage": rep.coverage[k], "recentered": rep.recentered[k], "shift": rep.shift[k]}
+            for k in rep.shift}
 
 
 def audit(d, test, preds, table, folds, n_boot):
@@ -344,28 +345,32 @@ def audit(d, test, preds, table, folds, n_boot):
     income = test.tract.map(labels.income).to_numpy()
     strict = test.tract.map(label_tracts(table, 0.7).race).to_numpy()
 
-    # One index per tract group. Tracts outside the test period have no label.
-    segment = d.tract.map(labels.race).fillna("unlabeled").to_numpy()
-    own = repeat_benchmark(d, segment, folds).loc[test.index]
-    test = test.assign(log_repeat_own=own)
-    own_index = test.assign(log_repeat=own)
-    rate = ((test.log_sale - test.prior_log_sale) / test.years_between).abs()
-    trimmed = test.assign(log_repeat=test.log_repeat.where(rate <= MAX_ANNUAL))
-
-    def run(t, g, pairs, mask=None, benchmarks=BENCHMARKS):
-        p = preds if mask is None else {k: v[mask] for k, v in preds.items()}
-        t, g = (t, g) if mask is None else (t[mask], g[mask])
+    def run(t, g, pairs=PRIMARY, benchmarks=BENCHMARKS, mask=None):
+        p = preds
+        if mask is not None:
+            p, t, g = {k: v[mask] for k, v in preds.items()}, t[mask], g[mask]
         return [compare(t, p, g, f, r, benchmarks, n_boot) for f, r in pairs]
 
-    primary = run(test, race, PRIMARY)
-    out = {"primary": [{**r, "verdict": verdict(r)} for r in primary],
+    out = {"primary": [{**r, "verdict": verdict(r)} for r in run(test, race)],
            "secondary: income": run(test, income, SECONDARY),
-           "full sample, no repeat sale": run(test, race, PRIMARY, benchmarks=["sale", "assessed"]),
-           "index per tract group": run(own_index, race, PRIMARY),
-           "extreme price changes dropped": run(trimmed, race, PRIMARY),
-           "70% cutoff": run(test, strict, PRIMARY)}
+           "70% cutoff": run(test, strict)}
     for region in sorted(test.region.unique()):
-        out[f"within {region}"] = run(test, race, PRIMARY, (test.region == region).to_numpy())
+        out[f"within {region}"] = run(test, race, mask=(test.region == region).to_numpy())
+
+    # Repeat sales: secondary, on resold homes only.
+    def repeat(segment, min_years=MIN_YEARS):
+        return test.assign(log_repeat=repeat_benchmark(d, segment, folds, min_years).loc[test.index])
+
+    region = d.region.to_numpy()
+    # Tracts outside the test period have no label and share one index.
+    own = d.tract.map(labels.race).fillna("unlabeled").to_numpy()
+    rate = ((test.log_sale - test.prior_log_sale) / test.years_between).abs()
+    versions = {"": test, ", index per tract group": repeat(own),
+                ", 1 year minimum": repeat(region, 1), ", 3 year minimum": repeat(region, 3),
+                ", extreme price changes dropped": test.assign(log_repeat=test.log_repeat.where(rate <= MAX_ANNUAL))}
+    for name, t in versions.items():
+        out[f"secondary: repeat sales{name}"] = run(t, race, benchmarks=WITH_REPEAT)
+
     return {"comparisons": out,
             "log(sale/assessed) on tract share": share_regression(test, table),
             "coverage": {m: coverage(test, p, race) for m, p in preds.items()}}
@@ -374,17 +379,16 @@ def audit(d, test, preds, table, folds, n_boot):
 def placebo_rates(test, preds, table, n, n_boot=400, seed=1):
     """How often shuffled labels give a non-zero gap. Should be about 1 - LEVEL."""
     rng = np.random.default_rng(seed)
-    hits = {"any stated direction": []}
+    hits = {}
     for _ in range(n):
         race = test.tract.map(label_tracts(shuffle_tracts(table, rng)).race).to_numpy()
-        for f, r in PRIMARY:
-            res = compare(test, preds, race, f, r, n_boot=n_boot)
-            for k, (_, lo, hi, _) in res["gaps"].items():
-                hits.setdefault(f"gap {k}", []).append(lo > 0 or hi < 0)
-            for m, v in res["models"].items():
-                hits["any stated direction"].append(v["direction"] != "inconclusive")
-                for b, (_, lo, hi) in v["estimates"].items():
-                    hits.setdefault(f"{m} vs {b}", []).append(lo > 0 or hi < 0)
+        for title, benchmarks in (("primary", BENCHMARKS), ("with repeat", WITH_REPEAT)):
+            for f, r in PRIMARY:
+                res = compare(test, preds, race, f, r, benchmarks, n_boot)
+                for k, (_, lo, hi, _) in res["gaps"].items():
+                    hits.setdefault(f"{title}: gap {k}", []).append(lo > 0 or hi < 0)
+                for v in res["models"].values():
+                    hits.setdefault(f"{title}: any direction", []).append(v["direction"] != "inconclusive")
     return {k: float(np.mean(v)) for k, v in hits.items()}
 
 
@@ -420,9 +424,8 @@ def show(result):
     print("\n== coverage, target 90%")
     for m, groups in result["coverage"].items():
         for g, v in groups.items():
-            print(f"  {m:<9} {g:<9} covered {v['coverage']:.1%}  noise alone {v['noise_only']:.1%}  "
-                  f"shift {v['shift']:+.3f}  noise sd {v['noise_sd']:.3f}  model sd "
-                  + (f"{v['model_sd']:.3f}" if np.isfinite(v["model_sd"]) else "n/a (noise estimate too high)"))
+            print(f"  {m:<9} {g:<9} covered {v['coverage']:.1%}  after removing shift "
+                  f"{v['recentered']:.1%}  shift {v['shift']:+.3f}")
 
 
 def main(argv=None):
@@ -433,7 +436,7 @@ def main(argv=None):
     ap.add_argument("--keep-outliers", action="store_true", help="sensitivity: keep flagged sales")
     ap.add_argument("--n-boot", type=int, default=2000)
     ap.add_argument("--rounds", type=int, default=1000, help="LightGBM trees")
-    ap.add_argument("--seed", type=int, default=0, help="label shuffle seed")
+    ap.add_argument("--seed", type=int, default=0, help="seed for shuffling labels")
     ap.add_argument("--placebo", type=int, default=0, help="only estimate error rates, over N shuffles")
     ap.add_argument("--out", help="write results as JSON")
     a = ap.parse_args(argv)
@@ -462,9 +465,9 @@ def main(argv=None):
     table = tract_table(test, pd.read_csv(RACE, dtype={"geoid": str}))
     if a.placebo:
         print(f"\nShare of intervals excluding zero over {a.placebo} shuffles (nominal {1 - LEVEL:.1%})")
-        result = placebo_rates(test, preds, table, a.placebo)
+        result = placebo_rates(test, preds, table, a.placebo, seed=a.seed)
         for k, v in result.items():
-            print(f"  {k:<26} {v:.1%}")
+            print(f"  {k:<34} {v:.1%}")
     else:
         if not a.real_labels:
             table = shuffle_tracts(table, np.random.default_rng(a.seed))

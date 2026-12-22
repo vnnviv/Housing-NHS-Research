@@ -1,7 +1,7 @@
 # DRAFT: Analysis plan for Paper 2 (benchmark choice in AVM audits, Cook County)
 
-**Status: DRAFT, 2026-12-22. Not in effect.** Section 12 lists what a
-blinded trial run showed and the two choices it reopened, marked **[DECIDE]**. Date and commit the final version before computing any group difference on real sales. This plan is
+**Status: DRAFT, 2026-12-22. Not in effect.** All design choices are made.
+Section 12 records the blinded trial run behind the last two. Section 11 lists what is left. Date and commit the final version before computing any group difference on real sales. This plan is
 separate from `ANALYSIS-PLAN.md`, which governs the affordability work.
 
 ## 1. Question
@@ -50,11 +50,12 @@ stated before in this setting before calling it a contribution.
 
 ## 4. Estimands
 
-1. **Primary A:** the group gap in `log(b2/b1)` for each benchmark pair, in log points.
-2. **Primary B:** for each model, `D(b)` under each benchmark and the direction label
-   (`positive`, `negative`, `conflict`, `inconclusive`) from `bsr.sensitivity_report`.
-3. **Secondary:** for each group, residual shift, repeat-sales noise sd, and model error sd
-   from `bsr.coverage_audit`. BSR appears in an appendix only.
+1. **Primary A:** the group gap in `log(assessed / sale)`, in log points, on every test sale.
+2. **Primary B:** for each model, `D(b)` against sale price and against assessed value, and the
+   direction label (`positive`, `negative`, `conflict`, `inconclusive`) from
+   `bsr.sensitivity_report`.
+3. **Secondary:** the same with the repeat-sale benchmark added, on resold homes only; income
+   groups; and coverage and residual shift by group. BSR appears in an appendix only.
 
 **Groups (decided 2026-12-22: race, then income).**
 
@@ -76,8 +77,8 @@ stated before in this setting before calling it a contribution.
   periods. A tract seen in two years of a test period takes its average share.
 - These are neighborhood measures and say nothing about an individual owner.
 
-Sales available after the section 7 filters. "Repeat" means an earlier sale of the same home at
-least one year before; dropping flagged renovations will lower it slightly.
+Sales available after the section 7 filters. "Repeat" here means an earlier sale at least one
+year before. The two-year rule lowers these counts: in 2020-21 from 15,914 to 11,967 in total.
 
 | Tract group | 2020-21 tracts | Sales | Repeat | 2023-24 tracts | Sales | Repeat |
 |---|---|---|---|---|---|---|
@@ -97,12 +98,14 @@ judgment, not a standard taken from the literature. Report results at 0.01 and 0
 |---|---|---|
 | Sale price | Recorded price of the test sale | Models are trained on sales, so bias in sales is invisible to it |
 | Assessed value | Value in force **before** the sale, rescaled to market value | After the 2021 to 2023 reassessments it comes from an AVM trained on sales |
-| Repeat sale | Same parcel's previous sale, moved forward with a price index | Resold homes are not typical; renovations; depends on the index |
+| Repeat sale (secondary) | Same parcel's previous sale, moved forward with a price index | Resold homes are not typical; renovations; depends on the index |
 
 These are not independent. The paper says so and shows results by reassessment era.
 
-- All benchmarks are compared on the **same homes** (those with all three). Report sale price
-  and assessed value on the full sample too, to show what the restriction changes.
+- **Two primary benchmarks (decided 2026-12-22, after the blinded trial).** Sale price and
+  assessed value are compared on all test sales. Repeat sales are secondary because quick
+  resales distort them (section 12). The secondary analysis compares all three benchmarks on the
+  **same** resold homes.
 - **Index (decided 2026-12-22):** one per region (City, North, South), cross-fitted in
   five folds of parcels so a home's own pairs never enter its index. (The first wording left out
   every test-period home, which would leave no pairs ending in the test period.) A tract-group index would absorb the difference being studied.
@@ -121,8 +124,9 @@ These are not independent. The paper says so and shows results by reassessment e
   Chicago reassessment. 2023-24 mostly uses values from it, except South homes sold in 2023. The
   two test periods are therefore different settings, and a difference between them is not a
   failed replication by itself.
-- **Repeat pairs** are at least one year apart. CCAO already drops repeat sales within 365 days,
-  multi-parcel sales and sales under $10,000.
+- **Repeat pairs are at least two years apart (decided 2026-12-22)**, for both the benchmark and
+  the index. One and three years are sensitivities. CCAO already drops repeat sales within 365
+  days, multi-parcel sales and sales under $10,000.
 - **Renovations cannot be reliably removed.** The file's flag marks only 972 of 413,289 rows
   (0.2%). Drop flagged homes, and as a sensitivity drop pairs whose price changed by more than
   35% a year in logs. Do not use that rule in the main result: it filters on price, so it could
@@ -160,10 +164,12 @@ No race variable enters any model.
 
 Fixed now, so that either answer is reportable:
 
-- **Benchmark choice matters:** some pair's gap is at least the smallest gap that matters, with
-  an interval excluding zero, and at least one model's label is `conflict` or `inconclusive`
+For each primary comparison, on sale price versus assessed value:
+
+- **Benchmark choice matters:** the gap is at least the smallest gap that matters, with an
+  interval excluding zero, and at least one model's label is `conflict` or `inconclusive`
   although a single-benchmark audit would have stated a direction.
-- **It does not matter much:** every pair's interval lies inside plus or minus that threshold.
+- **It does not matter much:** the gap's interval lies inside plus or minus that threshold.
 - **Otherwise:** undetermined, reported as such.
 
 ## 10. Not covered
@@ -183,7 +189,6 @@ recorded sale prices for one are in hand by 2027-03-15.
       the prior year's final value
 - [ ] Read the terms of use for Cook County's data. The model code is AGPL-3; no data licence
       was found in the sources checked so far
-- [ ] Settle the **[DECIDE]** items in section 12
 
 ## 12. Blinded trial run (2026-12-22)
 
@@ -192,8 +197,10 @@ recorded sale prices for one are in hand by 2027-03-15.
 the final plan is committed as `docs/paper2-analysis-plan.md`, and refuses to repeat the
 confirmation run.
 
-**Error rates are close to nominal.** Over 500 shuffles, 97.5% intervals for benchmark gaps
-excluded zero 2.9% to 3.3% of the time (nominal 2.5%). A direction was stated in 0.2%.
+**Error rates are close to nominal.** Over 501 shuffles of the final design, the 97.5% interval
+for the primary gap excluded zero 2.8% of the time (nominal 2.5%), and a direction was stated for
+1.2% of model results. Rates for the three secondary gaps were 3.6%, 4.3% and 3.0%, so repeat-sale
+intervals may be slightly too narrow.
 
 **The repeat-sale benchmark is contaminated by flips.** These are countywide figures for 15,873
 repeat pairs, after regional price growth:
@@ -209,28 +216,27 @@ Homes resold within two years typically gained far more than the market. The lik
 renovation, which the file barely records. They also push the index up for everyone else. If
 flips are more common in some groups' neighborhoods, this would look like a benchmark gap.
 
-- **[DECIDE] Minimum time between sales.** Recommended: two years, with one and three as
-  sensitivities. This keeps about 12,000 of 15,900 pairs. It reduces the problem but does not
-  remove it.
-- **[DECIDE] Role of the repeat-sale benchmark.** Recommended: make sale price versus assessed
-  value the main pair, on all 91,959 test sales, and move repeat sales to a secondary analysis.
+Two choices followed, both made before any real group result was seen: repeat pairs must be two
+years apart, and repeat sales became secondary. The two-year rule keeps 11,967 of 15,873 pairs. It
+reduces the problem but does not remove it: 19% of pairs two to three years apart still rose by
+more than 0.5.
 
 **Splitting model error from sale noise does not work on this file.** Estimated noise (0.53)
 exceeds the models' whole error (0.33 to 0.37), which cannot be right. Trimming large price changes
 swings the estimate to zero. Report coverage and shift only, and state that the cause of any
-remaining gap is not identified. The code now returns "n/a" here instead of zero model error.
+remaining gap is not identified.
 
 **Precision is limited.** Approximate half-widths of the intervals with shuffled labels, Black
 versus White tracts:
 
 | Gap | Homes used | Half-width |
 |---|---|---|
-| Sale versus assessed | All test sales | 0.02 |
-| Sale versus assessed | Homes with a repeat sale | 0.03 |
-| Sale versus repeat | Homes with a repeat sale | 0.06 |
+| Sale versus assessed (primary) | All test sales | 0.02 |
+| Sale versus assessed | Resold homes | 0.03 |
+| Sale versus repeat | Resold homes | 0.05 |
 
-With a 0.02 threshold, "it does not matter much" is out of reach for the repeat-sale benchmark
-and only barely reachable for sale versus assessed. Expect "undetermined" unless gaps are large.
+With a 0.02 threshold, "it does not matter much" is only barely reachable for the primary gap and
+out of reach for repeat sales. Expect "undetermined" unless gaps are large.
 
 **Not tested by shuffling:** nearby tracts resemble each other, and shuffling breaks that link, so
 real intervals may be too narrow. Add a sensitivity that resamples larger areas (townships and

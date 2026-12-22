@@ -70,13 +70,20 @@ def test_prepare_filters_and_counts():
     assert len(m.prepare(raw, keep_outliers=True)[0]) == 97
 
 
-def test_pairs_need_a_year_and_no_flagged_renovation():
-    raw = make_raw(3)
-    raw.loc[1, "meta_sale_date"] = raw.loc[0, "meta_sale_date"] + pd.Timedelta(days=300)
+def test_pairs_need_two_years_and_no_flagged_renovation():
+    raw = make_raw(400)
+    raw.loc[1, "meta_sale_date"] = raw.loc[0, "meta_sale_date"] + pd.Timedelta(days=600)
+    raw.loc[3, "meta_sale_date"] = raw.loc[2, "meta_sale_date"] + pd.Timedelta(days=1200)
     raw.loc[3, "char_recent_renovation"] = True
+    raw.loc[5, "meta_sale_date"] = raw.loc[4, "meta_sale_date"] + pd.Timedelta(days=1200)
     d, _ = m.prepare(raw)
-    assert d.set_index("meta_sale_document_num").is_pair.to_dict() == {
-        "0": False, "1": False, "2": False, "3": False, "4": False, "5": True}
+    folds, seg = m.parcel_folds(d), np.zeros(len(d))
+
+    def has(doc, **k):
+        return bool(m.repeat_benchmark(d, seg, folds, **k).notna()[d.meta_sale_document_num == doc].item())
+
+    assert not has("0") and not has("1") and not has("3") and has("5")
+    assert has("1", min_years=1) and not has("3", min_years=1)
 
 
 def test_features_leave_out_assessed_values_people_and_tax_bill():
@@ -97,7 +104,7 @@ def test_index_recovers_growth():
 
 def test_repeat_benchmark_does_not_use_the_homes_own_pair(study):
     d, *_ , folds = study
-    i = d.index[d.is_pair][0]
+    i = d.index[d.log_repeat.notna()][0]
     changed = d.copy()
     changed.loc[i, "log_sale"] += 5.0
     before = d.log_repeat[i]
@@ -108,11 +115,11 @@ def test_repeat_benchmark_does_not_use_the_homes_own_pair(study):
 def test_known_lag_is_recovered_only_in_the_group_that_has_it(study):
     _, test, preds, table, _ = study
     race = test.tract.map(m.label_tracts(table).race).to_numpy()
-    black = m.compare(test, preds, race, "black", "white", n_boot=500)
-    e, lo, hi, kind = black["gaps"]["sale-assessed"]
-    assert lo < -LAG < hi and kind == "matters"
+    black = m.compare(test, preds, race, "black", "white", m.WITH_REPEAT, n_boot=500)
+    e, _, hi, kind = black["gaps"]["sale-assessed"]
+    assert e == pytest.approx(-LAG, abs=0.01) and hi < 0 and kind == "matters"
     assert black["gaps"]["sale-repeat"][3] == "negligible"
-    hispanic = m.compare(test, preds, race, "hispanic", "white", n_boot=500)
+    hispanic = m.compare(test, preds, race, "hispanic", "white", m.WITH_REPEAT, n_boot=500)
     assert m.verdict(hispanic) == "it does not matter much"
 
 
@@ -145,8 +152,9 @@ def test_full_audit_runs(study, capsys):
     result = m.audit(d, test, preds, table, folds, n_boot=50)
     m.show(result)
     assert "index per tract group" in capsys.readouterr().out
-    noise = result["coverage"]["linear"]["white"]["noise_sd"]
-    assert noise == pytest.approx(0.05, abs=0.01)
+    primary, secondary = result["comparisons"]["primary"][0], result["comparisons"]["secondary: repeat sales"][0]
+    assert list(primary["gaps"]) == ["sale-assessed"] and "verdict" not in secondary
+    assert primary["n_focal"] > secondary["n_focal"]  # every sale, not only resold homes
     slope = result["log(sale/assessed) on tract share"]["black"]
     assert slope[0] > 0
 
