@@ -192,7 +192,8 @@ def coverage_audit(y_cal, pred_cal, y_test, pred_test, group_test, alpha=0.10, n
         perfect model would get at this half-width, assuming normal noise.
         ``model_sd`` is the residual sd left after removing the noise variance,
         assuming noise is independent of model error; compare it, not coverage,
-        across groups. It excludes the shift, so read it beside ``shift``.
+        across groups. It excludes the shift, so read it beside ``shift``. It is
+        NaN when the supplied noise exceeds the residual sd by over 10%.
 
     Returns
     -------
@@ -223,5 +224,10 @@ def coverage_audit(y_cal, pred_cal, y_test, pred_test, group_test, alpha=0.10, n
                 raise ValueError("noise_sd must be non-negative")
             report.noise_sd[g] = s
             report.noise_only[g] = erf(q / (s * sqrt(2))) if s > 0 else 1.0
-            report.model_sd[g] = sqrt(max(0.0, float(r.var()) - s**2))
+            # Noise clearly above the total residual spread means the noise estimate
+            # is wrong. Report that, not a model error of zero.
+            if s > 1.1 * report.residual_sd[g]:
+                report.model_sd[g] = float("nan")
+            else:
+                report.model_sd[g] = sqrt(max(0.0, float(r.var()) - s**2))
     return report

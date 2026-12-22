@@ -14,7 +14,7 @@ Two diagnostics for disparity estimates that depend on a benchmark nobody can ob
 
 **Conformal coverage auditing** checks whether calibrated prediction intervals contain actual sale prices equally often in each subgroup, and splits a gap into shift, model error and sale noise. A gap alone does not show the model failed.
 
-All results so far are synthetic, and the size of the disagreement between benchmarks is an assumption of the simulation. Earlier claims here said otherwise and were corrected on 2026-12-22; see [`FINDINGS.md`](FINDINGS.md). Draft plan for real data: [`docs/paper2-analysis-plan-DRAFT.md`](docs/paper2-analysis-plan-DRAFT.md).
+All results so far are synthetic, and the size of the disagreement between benchmarks is an assumption of the simulation. Earlier claims here said otherwise and were corrected on 2026-12-22; see [`FINDINGS.md`](FINDINGS.md). Draft plan for real data: [`docs/paper2-analysis-plan-DRAFT.md`](docs/paper2-analysis-plan-DRAFT.md). Code: `analysis/avm_audit.py`, which shuffles group labels until the plan is final.
 
 ```bash
 cd benchmark-sensitivity

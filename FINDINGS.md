@@ -4,6 +4,16 @@ Dated log of results and corrections, newest first. BSR and coverage results are
 
 ---
 
+## 2026-12-22 (later): Blinded trial of the Cook County audit code
+
+- `analysis/avm_audit.py` ran on 91,959 real 2020-21 sales with group labels shuffled. **No real group result has been seen**; the script refuses real labels until the plan is final.
+- Over 500 shuffles, 97.5% intervals for benchmark gaps excluded zero 2.9% to 3.3% of the time (nominal 2.5%).
+- **Repeat sales are contaminated by quick resales.** Countywide, homes resold within two years rose a median 0.37 log points beyond the regional index; 42% rose by more than 0.5. Probably renovations, which the file barely records.
+- **The model-error versus sale-noise split fails on this file.** Estimated noise (0.53) exceeds total model error (0.33 to 0.37). `bsr.coverage_audit` now reports NaN in that case instead of zero model error.
+- Details and the two reopened choices: `docs/paper2-analysis-plan-DRAFT.md`, section 12.
+
+---
+
 ## 2026-12-22: Corrections to the BSR and coverage claims (synthetic)
 
 Controls with known answers (`benchmark-sensitivity/examples/stress_test.py`, 200 draws, log errors) contradict three earlier claims.

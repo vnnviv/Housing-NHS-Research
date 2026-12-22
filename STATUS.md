@@ -17,7 +17,7 @@ Two diagnostics are implemented, tested and reproducible:
 
 Both were corrected on 2026-12-22 (`FINDINGS.md`). Three earlier claims are withdrawn: that the synthetic 3.05 to 4.95 factor is evidence about measurement (it follows from an assumed assessment lag), that a high BSR marks a fragile finding, and that undercoverage shows model failure.
 
-Real data is now located: the Cook County Assessor's public model files hold sale prices, assessed values and features for 384,706 usable sales, 2016 to 2024. No group comparison has been run. Draft plan: `docs/paper2-analysis-plan-DRAFT.md`.
+Real data is now located: the Cook County Assessor's public model files hold sale prices, assessed values and features for 384,706 usable sales, 2016 to 2024. No real group comparison has been run. Draft plan: `docs/paper2-analysis-plan-DRAFT.md`. Code: `analysis/avm_audit.py`, tested on real sales with shuffled group labels only. That trial showed the repeat-sale benchmark is contaminated by quick resales (plan, section 12).
 
 Separately, a Compton scenario analysis (real Assessor values, placeholder inputs) finds that at the median price 91% to 94% of the assistance a household needs is an income gap, not a cash gap. See `FINDINGS.md` (2026-10-14). It does not feed the BSR or coverage modules.
 

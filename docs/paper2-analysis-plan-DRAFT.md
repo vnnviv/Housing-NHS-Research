@@ -1,7 +1,7 @@
 # DRAFT: Analysis plan for Paper 2 (benchmark choice in AVM audits, Cook County)
 
-**Status: DRAFT, 2026-12-22. Not in effect.** All design choices are made; the
-checks in section 11 are not finished. Date and commit the final version before computing any group difference on real sales. This plan is
+**Status: DRAFT, 2026-12-22. Not in effect.** Section 12 lists what a
+blinded trial run showed and the two choices it reopened, marked **[DECIDE]**. Date and commit the final version before computing any group difference on real sales. This plan is
 separate from `ANALYSIS-PLAN.md`, which governs the affordability work.
 
 ## 1. Question
@@ -103,8 +103,9 @@ These are not independent. The paper says so and shows results by reassessment e
 
 - All benchmarks are compared on the **same homes** (those with all three). Report sale price
   and assessed value on the full sample too, to show what the restriction changes.
-- **Index (decided 2026-12-22):** one per region (City, North, South), estimated without
-  test-period homes' own pairs. A tract-group index would absorb the difference being studied.
+- **Index (decided 2026-12-22):** one per region (City, North, South), cross-fitted in
+  five folds of parcels so a home's own pairs never enter its index. (The first wording left out
+  every test-period home, which would leave no pairs ending in the test period.) A tract-group index would absorb the difference being studied.
   This choice has a cost: if prices in one group's neighborhoods grew faster than the region,
   that growth appears as a gap between the repeat-sale and sale-price benchmarks. Always report
   the version with a separate index per tract group beside it. The distance between the two
@@ -182,3 +183,63 @@ recorded sale prices for one are in hand by 2027-03-15.
       the prior year's final value
 - [ ] Read the terms of use for Cook County's data. The model code is AGPL-3; no data licence
       was found in the sources checked so far
+- [ ] Settle the **[DECIDE]** items in section 12
+
+## 12. Blinded trial run (2026-12-22)
+
+`analysis/avm_audit.py` was run on the 2020-21 development period with tract demographics
+**shuffled across tracts**. No real group result was seen. The script refuses real labels until
+the final plan is committed as `docs/paper2-analysis-plan.md`, and refuses to repeat the
+confirmation run.
+
+**Error rates are close to nominal.** Over 500 shuffles, 97.5% intervals for benchmark gaps
+excluded zero 2.9% to 3.3% of the time (nominal 2.5%). A direction was stated in 0.2%.
+
+**The repeat-sale benchmark is contaminated by flips.** These are countywide figures for 15,873
+repeat pairs, after regional price growth:
+
+| Years between sales | Pairs | Median change beyond the index | Share above +0.5 log points |
+|---|---|---|---|
+| 1 to 2 | 3,906 | +0.37 | 42% |
+| 2 to 3 | 3,899 | -0.02 | 19% |
+| 3 to 4 | 4,013 | -0.11 | 11% |
+| 4 to 6 | 4,055 | -0.18 | 10% |
+
+Homes resold within two years typically gained far more than the market. The likely reason is
+renovation, which the file barely records. They also push the index up for everyone else. If
+flips are more common in some groups' neighborhoods, this would look like a benchmark gap.
+
+- **[DECIDE] Minimum time between sales.** Recommended: two years, with one and three as
+  sensitivities. This keeps about 12,000 of 15,900 pairs. It reduces the problem but does not
+  remove it.
+- **[DECIDE] Role of the repeat-sale benchmark.** Recommended: make sale price versus assessed
+  value the main pair, on all 91,959 test sales, and move repeat sales to a secondary analysis.
+
+**Splitting model error from sale noise does not work on this file.** Estimated noise (0.53)
+exceeds the models' whole error (0.33 to 0.37), which cannot be right. Trimming large price changes
+swings the estimate to zero. Report coverage and shift only, and state that the cause of any
+remaining gap is not identified. The code now returns "n/a" here instead of zero model error.
+
+**Precision is limited.** Approximate half-widths of the intervals with shuffled labels, Black
+versus White tracts:
+
+| Gap | Homes used | Half-width |
+|---|---|---|
+| Sale versus assessed | All test sales | 0.02 |
+| Sale versus assessed | Homes with a repeat sale | 0.03 |
+| Sale versus repeat | Homes with a repeat sale | 0.06 |
+
+With a 0.02 threshold, "it does not matter much" is out of reach for the repeat-sale benchmark
+and only barely reachable for sale versus assessed. Expect "undetermined" unless gaps are large.
+
+**Not tested by shuffling:** nearby tracts resemble each other, and shuffling breaks that link, so
+real intervals may be too narrow. Add a sensitivity that resamples larger areas (townships and
+Chicago community areas).
+
+**Settings fixed in the code, not discussed above:** LightGBM with fixed parameters and 1,000
+trees; the assessor's features except the tax bill amount, which is computed from the assessed
+value; neighborhood and school codes left out of the linear model; half of test parcels used to
+calibrate coverage.
+
+**Not built yet:** the assessor's own model, refitting on tract resamples, the larger-area
+resampling, and the check by years since reassessment.

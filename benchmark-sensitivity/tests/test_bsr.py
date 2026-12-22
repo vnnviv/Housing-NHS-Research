@@ -236,3 +236,10 @@ def test_log_contrast_between_benchmarks_does_not_depend_on_the_model():
     for pred in (np.zeros(n), rng.normal(12, 2, n) + g):
         rep = sensitivity_report({"s": pred - log_sale, "a": pred - log_assessed}, g)
         assert rep.estimates["s"] - rep.estimates["a"] == pytest.approx(expected)
+
+
+def test_impossible_noise_estimate_is_flagged_not_read_as_a_perfect_model():
+    rng = np.random.default_rng(7)
+    y, z, g = rng.normal(0, 0.1, 2000), np.zeros(2000), np.repeat([0, 1], 1000)
+    rep = coverage_audit(y, z, y, z, g, noise_sd={0: 0.3, 1: 0.05})
+    assert np.isnan(rep.model_sd[0]) and rep.model_sd[1] > 0
