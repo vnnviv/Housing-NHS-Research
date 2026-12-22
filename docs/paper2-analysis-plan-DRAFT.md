@@ -1,7 +1,8 @@
 # DRAFT: Analysis plan for Paper 2 (benchmark choice in AVM audits, Cook County)
 
-**Status: DRAFT, 2026-12-22. Not in effect.** All design choices are made.
-Section 12 records the blinded trial run behind the last two. Section 11 lists what is left. Date and commit the final version before computing any group difference on real sales. This plan is
+**Status: DRAFT, 2026-12-22. Not in effect.** Two decisions
+reopened after the checks in section 13: the assessed-value column, and what the headline is.
+Section 12 records the blinded trial run. Section 11 lists what is left. Date and commit the final version before computing any group difference on real sales. This plan is
 separate from `ANALYSIS-PLAN.md`, which governs the affordability work.
 
 ## 1. Question
@@ -45,12 +46,15 @@ The prediction `p` cancels. So:
   its disparity is smaller than the gap and the class cannot settle the direction.
 - What differs by model is whether its disparity is large enough to clear that limit.
 
-This holds only in logs, on a common sample. It is simple algebra; check whether it has been
-stated before in this setting before calling it a contribution.
+This holds only in logs, on a common sample. **It is not a contribution by itself.** For sale
+price against assessed value, the right-hand side is the group gap in the log assessment ratio,
+which Avenancio-León and Howard (2022) already define and estimate. See section 13.
 
 ## 4. Estimands
 
 1. **Primary A:** the group gap in `log(assessed / sale)`, in log points, on every test sale.
+   This is the published "assessment gap" measured by neighborhood in one county, so it is a
+   replication and an input to B, not a new finding (section 13).
 2. **Primary B:** for each model, `D(b)` against sale price and against assessed value, and the
    direction label (`positive`, `negative`, `conflict`, `inconclusive`) from
    `bsr.sensitivity_report`.
@@ -97,7 +101,7 @@ judgment, not a standard taken from the literature. Report results at 0.01 and 0
 | Benchmark | Definition | Known problem |
 |---|---|---|
 | Sale price | Recorded price of the test sale | Models are trained on sales, so bias in sales is invisible to it |
-| Assessed value | Value in force **before** the sale, rescaled to market value | After the 2021 to 2023 reassessments it comes from an AVM trained on sales |
+| Assessed value | Value meant to be final **before** the sale (not yet true, section 13), rescaled to market value | After the 2021 to 2023 reassessments it comes from an AVM trained on sales |
 | Repeat sale (secondary) | Same parcel's previous sale, moved forward with a price index | Resold homes are not typical; renovations; depends on the index |
 
 These are not independent. The paper says so and shows results by reassessment era.
@@ -114,7 +118,7 @@ These are not independent. The paper says so and shows results by reassessment e
   the version with a separate index per tract group beside it. The distance between the two
   shows how much of the gap is neighborhood growth.
 - **Assessed value** is `meta_1yr_pri_board_tot`, the final value for the tax year before the
-  sale. Checked: it equals the prior year's `meta_board_tot` in every one of 24,992 parcel-years
+  sale. **Many of these were not final when the home sold; a change is proposed in section 13.** Checked: it equals the prior year's `meta_board_tot` in every one of 24,992 parcel-years
   that could be compared. It is the value **after appeals**, so it mixes the assessor's estimate
   with who appealed. The common 10% assessment level cancels in a log group difference.
 - **The age of that value differs by region.** Regions are reassessed every three years on
@@ -183,12 +187,13 @@ recorded sale prices for one are in hand by 2027-03-15.
 - [ ] Have a mentor review the choices, before results if possible
 - [ ] Read arXiv 2611.11783 and 2611.27009 (both use Cook County) and write one paragraph each
       on how this differs
-- [ ] Search for prior statements of the identity in section 3
+- [x] Search for prior statements of the identity in section 3 (section 13)
+- [ ] Decide whether to switch to the assessed value from two tax years before (section 13)
+- [ ] Decide the headline, given that Primary A is a published measure (section 13)
 - [x] Confirm which year's assessment the prior-year column holds (section 5)
-- [ ] Confirm when final (Board of Review) values are published, since a January sale may precede
-      the prior year's final value
-- [ ] Read the terms of use for Cook County's data. The model code is AGPL-3; no data licence
-      was found in the sources checked so far
+- [x] Confirm when final (Board of Review) values are published (section 13)
+- [x] Read the terms of use for Cook County's data (section 13)
+- [ ] Email the Assessor's data team to confirm research use and publication of derived results
 
 ## 12. Blinded trial run (2026-12-22)
 
@@ -249,3 +254,68 @@ calibrate coverage.
 
 **Not built yet:** the assessor's own model, refitting on tract resamples, the larger-area
 resampling, and the check by years since reassessment.
+
+## 13. Prior work, value dates and data terms (checked 2026-12-22)
+
+No group result was computed for these checks.
+
+### The main comparison is a published measure
+
+Avenancio-León and Howard, "The Assessment Gap" (*Quarterly Journal of Economics*, 2022), regress
+the log assessment ratio, log assessed minus log market value, on race and on tract racial share.
+Primary A is that quantity for neighborhood groups in one county. They also use the cancellation
+idea: in the change in assessments after appeals, market prices "difference out".
+
+Closest work on the audit side. None was found to state that the model cancels, but this was a
+search of abstracts and selected passages, not a systematic review:
+
+| Paper | Overlap |
+|---|---|
+| Mishra and Gorana, arXiv 2111.08723 | An urban-rural gap in speech-recognition audits disappears once labels are cleaned |
+| Fogliato et al., arXiv 2003.13808 | How fairness metrics move with label bias; when the sign of a gap flips (classification) |
+| arXiv 2003.07621 | Estimates group differences in the error of each of several health proxies |
+| Mikhaeil et al., arXiv 2403.00639 | Label error correlated with predictors carries into prediction error |
+| Ambrose et al., *Review of Finance* 2026 | **Benchmark choice changes the size of a racial gap in housing.** The appraisal discount for Black owners is 0.5 to 0.9 points against an AVM and 4.1 points against their preferred benchmark |
+| arXiv 2611.11783 | Same county and data; mailed, certified and Board values give nearly the same reform effect |
+
+**Consequence.** The algebra and Primary A cannot carry the paper, and "benchmarks can change the
+answer in housing" has already been shown for appraisals. Given the published gap, some
+disagreement between these two benchmarks is expected, not surprising. What may still be new is the
+audit question: how often real valuation models get a different verdict, and a reporting rule that
+states the smallest disparity an audit can resolve. Proposed: make Primary B the headline and call
+A a replication. That also needs evidence beyond arithmetic, since D under assessed value is just
+D under sale price minus A.
+
+### Many "prior-year" values were not final at the sale
+
+Dates are from the Board of Review's annual reports and meeting records.
+
+| Sale year | Value used now | Final about | Test sales before that date |
+|---|---|---|---|
+| 2020 | Tax year 2019 | early May 2020 | 11,842 of 45,305 (26%) |
+| 2021 | Tax year 2020 | 14 June 2021 | 20,775 of 46,654 (45%) |
+| 2023 | Tax year 2022 | 11 September 2023 | 25,380 of 35,391 (72%) |
+| 2024 | Tax year 2023 | date not found | not computed |
+
+Townships finish at different times and the first two dates are when the whole county was done, so
+these are upper bounds. The problem is more than wording: an owner may cite a recent sale in an
+appeal, so the sale could affect the value it is compared with.
+
+**Proposed change:** use `meta_2yr_pri_board_tot`, the final value from two tax years before. For
+every test year that session had closed before the year began. It is missing or zero for only 159 of
+91,959 development sales and 236 of 67,419 confirmation sales. Costs: the values are a year older,
+and fewer confirmation sales are compared with values from the countywide model. The one-year value
+would stay as a sensitivity. Not yet applied.
+
+### Data terms
+
+The county portal links to the [county website terms](https://www.cookcountyil.gov/terms-use). They
+give the information "as is" with no warranty, ask users to respect the law and third parties'
+rights, and say website content is copyrighted and that permission should be presumed necessary
+before reproducing "images/graphics". They grant no open licence and state no ban on research use
+or on publishing statistics. No licence was found on the Assessor's datasets. The Assessor's data
+release page says it hopes the data is useful to academics.
+
+So: publish code and derived tables, credit the Cook County Assessor's Office, do not redistribute
+the file, and get written confirmation by email before submission. This is a reading of the pages,
+not legal advice. The model code is AGPL-3.

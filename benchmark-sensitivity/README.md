@@ -25,7 +25,7 @@ For a disparity `D(b)` measured against each benchmark `b` in a class `B`:
 
 Include only reference standards that are not transformations of one another (see `FINDINGS.md`, 2026-09-08), and use log errors. The mean of `pred / sale - 1` is pushed upward by noise in `sale`, so unequal noise alone creates a disparity.
 
-**In logs, the difference between two benchmarks does not depend on the model.** The prediction cancels, leaving the group gap in `log(b2 / b1)`. The range is therefore a limit on what an audit with those benchmarks can resolve, not a score for a model.
+**In logs, the difference between two benchmarks does not depend on the model.** The prediction cancels, leaving the group gap in `log(b2 / b1)`. The range is therefore a limit on what an audit with those benchmarks can resolve, not a score for a model. This is simple algebra: for sale price and assessed value it is the published gap in log assessment ratios (Avenancio-León and Howard, 2022).
 
 ### Why the ratio is not the headline
 

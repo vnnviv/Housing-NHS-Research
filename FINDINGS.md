@@ -4,6 +4,15 @@ Dated log of results and corrections, newest first. BSR and coverage results are
 
 ---
 
+## 2026-12-22 (latest): Prior work, value dates and data terms for the Cook County audit
+
+- **The main comparison is a published measure.** The sale-versus-assessed gap between groups is the gap in log assessment ratios, defined and estimated by Avenancio-León and Howard (2022). It is a replication here, not a contribution. Ambrose et al. (2026) already show a racial appraisal gap changing from under 1 point to 4.1 points with the benchmark. No paper was found stating that the model cancels in an audit, but the search was not systematic and the algebra is simple.
+- **Many prior-year assessed values were not final when the home sold.** Up to 26% of 2020 test sales, 45% of 2021 and 72% of 2023 came before the Board of Review finished that tax year. Proposed fix, not applied: use the value from two tax years before.
+- **No open data licence was found.** The county's terms are an "as is" disclaimer. They neither grant a licence nor ban research use. Plan: publish code and derived tables only, and get confirmation by email.
+- No group result was computed. Details: `docs/paper2-analysis-plan-DRAFT.md`, section 13.
+
+---
+
 ## 2026-12-22 (later): Blinded trial of the Cook County audit code
 
 - `analysis/avm_audit.py` ran on 91,959 real 2020-21 sales with group labels shuffled. **No real group result has been seen**; the script refuses real labels until the plan is final.
@@ -22,7 +31,7 @@ Controls with known answers (`benchmark-sensitivity/examples/stress_test.py`, 20
 - **Withdrawn: a high BSR means a fragile finding.** A perfect model has a median raw BSR of 27. As real bias grows the ratio goes 3.80, 16.92, 3.93, 3.13, 2.13. The range, intervals and a direction label replace it as the headline; the BSR is withheld when an estimate cannot be told apart from zero.
 - **Withdrawn: undercoverage means the model fails for that group** (2026-09-08 entry). A perfect model gives 99% and 82% coverage, only because group B's sales are noisier. With equal noise an imperfect model gives 90% and 90%. The audit now separates shift, model error and sale noise, and needs an outside noise estimate to do the last split. It is not benchmark-free, since it uses sale price.
 - **Clarified: "zero disparity by construction".** True of the process that generates values. The fitted model has a disparity of about +0.031 against true value, because it cannot see quality.
-- **New: in logs, the gap between two benchmarks does not depend on the model.** The prediction cancels. The range stayed at 0.089 to 0.090 across every model and bias level with the default lag. It is a resolution limit for the audit, not a property of a model, so testing more models does not replicate it. Whether this has been stated before in this setting is not yet checked.
+- **New: in logs, the gap between two benchmarks does not depend on the model.** The prediction cancels. The range stayed at 0.089 to 0.090 across every model and bias level with the default lag. It is a resolution limit for the audit, not a property of a model, so testing more models does not replicate it. Checked later the same day: for sale versus assessed value it is a published measure (entry above).
 - **Change of scale.** Current examples use log errors on held-out homes, so figures differ slightly from earlier entries.
 - **Real data.** Cook County's public model file was checked for counts, missing values and countywide medians only. Draft plan: `docs/paper2-analysis-plan-DRAFT.md`.
 
