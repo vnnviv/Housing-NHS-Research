@@ -19,7 +19,8 @@ and models, and stating what an audit can resolve.
 File: Cook County Assessor (CCAO) 2025 model training data, `training_data.parquet`, from the
 public links in the `ccao-data/model-res-avm` README. Seen on 2026-12-22: column names,
 missing-value rates, row counts by sale year and region, repeat-sale counts, and countywide
-medians of sale price and assessed value. **No group comparison was computed.**
+medians of sale price and assessed value. Later that day, sales were also counted by tract
+racial majority and income quartile, without reading any price or value. **No group comparison was computed.**
 
 - 409,034 parcel-sales, 384,706 after dropping sales CCAO flags as outliers; 2016 to 2024
 - 64,710 parcels with two or more such sales; 1,339 census tracts
@@ -57,16 +58,35 @@ stated before in this setting before calling it a contribution.
 
 **Groups (decided 2026-12-22: race, then income).**
 
-- **Primary:** tract share Black and tract share Hispanic (ACS table B03002), as two separate
-  analyses. Each compares sales in the top and bottom quartile of tracts.
-- **Secondary:** tract median household income, same quartile design, labeled secondary
-  everywhere it appears.
-- Quartiles are cut over tracts, separately in the development and confirmation test periods.
-- The file already links each sale to a tract and an ACS 5-year vintage: the sale year for 2016
-  to 2023, and 2023 for 2024 sales. Join race on those same two fields, because tract
-  boundaries changed in 2020 and a single vintage would mismatch part of the sample.
-- The file has ACS income but no race. These are neighborhood measures and say nothing about an
-  individual owner.
+- **Primary:** two separate comparisons with one shared reference group, using tract shares from
+  ACS table B03002: majority-Black versus majority-White tracts, and majority-Hispanic versus
+  majority-White tracts. Black and White mean non-Hispanic. Majority means over 50%.
+- **Secondary:** top versus bottom quartile of tracts by median household income, labeled
+  secondary everywhere it appears. Income and race overlap (Spearman -0.58 between tract Black
+  share and income), so the two sets of results are not independent.
+- Tracts with no majority are left out of the primary comparison and reported as their own row.
+- **Sensitivity:** continuous tract shares in one regression, and a 70% cutoff.
+- **Why not quartiles of each share** (the first draft): most tracts in the lowest Hispanic
+  quartile are majority-Black (199 of 324 in 2020-21), so "more versus less Hispanic" would
+  largely compare Hispanic with Black neighborhoods. Changed 2026-12-22 on group composition
+  alone, before any price or value was compared by group.
+- The file links each sale to a tract and an ACS 5-year vintage: the sale year for 2016 to 2023,
+  and 2023 for 2024 sales. Race joins on those same two fields, because tract boundaries changed
+  in 2020. Data: `analysis/data/cook_tract_race.csv`, vintages 2020 to 2023, which cover the test
+  periods. A tract seen in two years of a test period takes its average share.
+- These are neighborhood measures and say nothing about an individual owner.
+
+Sales available after the section 7 filters. "Repeat" means an earlier sale of the same home at
+least one year before; the renovation exclusion will lower it.
+
+| Tract group | 2020-21 tracts | Sales | Repeat | 2023-24 tracts | Sales | Repeat |
+|---|---|---|---|---|---|---|
+| Majority Black | 339 | 21,392 | 4,381 | 333 | 18,051 | 4,727 |
+| Majority Hispanic | 223 | 11,458 | 1,889 | 233 | 9,268 | 1,973 |
+| Majority White | 539 | 47,143 | 7,626 | 517 | 31,035 | 7,620 |
+| No majority | 194 | 11,963 | 2,009 | 206 | 9,054 | 2,073 |
+
+Every sale matched a tract. The file starts in 2016, so repeat pairs span at most nine years.
 
 **[DECIDE] Smallest gap that matters.** Recommended: 0.02 log points (about 2% of value).
 
@@ -104,7 +124,7 @@ No race variable enters any model.
 - **Confirmation:** freeze code, then train on 2016 to 2022 and test on 2023 to 2024. Run once.
 - Intervals: bootstrap resampling whole tracts, 2,000 draws, 95%. Predictions are held fixed;
   as a check, refit the models on 50 tract resamples and compare widths.
-- Two primary group variables: use 97.5% intervals for the primary labels.
+- Two primary comparisons: use 97.5% intervals for the primary labels.
 
 ## 8. Controls with known answers
 

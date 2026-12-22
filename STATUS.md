@@ -82,6 +82,7 @@ Public sources only. No confidential or client-level data belongs in this reposi
 | 2026 Assessor roll, single-family parcels in the study ZIPs | In use for Q5. Pulled from LA County's ArcGIS Online layer by `analysis/prop13_gap.py`; tract results in `analysis/data/q5_tracts.csv` |
 | ACS B03002 tract race and ethnicity | In use for Q5, from LA County's ACS layer (survey year not stated; verify) |
 | Cook County Assessor model training data, 2025 file | Located and checked for counts, missing values and countywide medians only (2026-12-22). Not stored here; contains names and addresses |
+| Cook County tract race and ethnicity, ACS B03002, 2020 to 2023 vintages (`analysis/data/cook_tract_race.csv`) | Pulled 2026-12-22 by `analysis/cook_tract_race.py`. For the valuation-model paper |
 | Recorded sale prices for the LA study regions | Not yet obtained |
 
 To convert source PDFs, run `python convert.py <pdf paths>` (needs `pip install pymupdf`). The PDFs themselves aren't stored here.
