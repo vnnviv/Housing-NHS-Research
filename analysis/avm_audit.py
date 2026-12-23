@@ -19,12 +19,16 @@ models/inputs/res/2025/training_data.parquet
 Run:
   python analysis/avm_audit.py train2025.parquet                 # blinded
   python analysis/avm_audit.py train2025.parquet --placebo 500   # error-rate check
+  python analysis/avm_audit.py train2025.parquet --placebo 500 --rotate   # same, keeping neighbors together
+  python analysis/avm_audit.py train2025.parquet --refits 50     # does refitting widen the intervals?
+  python analysis/avm_audit.py train2025.parquet --more-models   # secondary: five model types
 
-Needs pandas, pyarrow and lightgbm. To run several copies at once, set
+Needs pandas, pyarrow and lightgbm, plus scikit-learn for --more-models (see requirements.txt). To run several copies at once, set
 OMP_NUM_THREADS=1 first, or they will slow each other down badly.
 """
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -55,13 +59,15 @@ SECONDARY = [("low_income", "high_income")]
 KEYS = ["meta_pin", "meta_sale_document_num", "meta_sale_date", "meta_sale_price",
         "meta_1yr_pri_board_tot", "meta_2yr_pri_board_tot", "meta_triad_name", "meta_township_code", "meta_nbhd_code",
         "ind_pin_is_multicard", "ind_pin_is_prorated", "sv_is_outlier", "char_recent_renovation",
-        "loc_census_acs5_tract_geoid", "loc_census_acs5_data_year",
+        "loc_census_acs5_tract_geoid", "loc_census_acs5_data_year", "loc_chicago_community_area_name",
         "acs5_median_income_household_past_year"]
 FEATURE_PREFIXES = ("char_", "ind_land", "ind_bldg", "loc_longitude", "loc_latitude", "loc_env_",
                     "loc_access_", "loc_school_", "prox_", "shp_", "acs5_", "other_", "ccao_",
                     "time_sale_")
 # The tax bill is computed from the assessed value, which is one of the benchmarks.
 NOT_FEATURES = {"other_tax_bill_amount_total"}
+# One reassessment year per region; each repeats every three years.
+REASSESSED = {"City": 2018, "North": 2019, "South": 2020}
 
 
 # --- data --------------------------------------------------------------------
@@ -101,6 +107,10 @@ def prepare(raw, keep_outliers=False):
     d["quarter"] = (d.year - 2016) * 4 + d.date.dt.quarter - 1
     d["region"] = d.meta_triad_name.astype(str)
     d["tract"] = d.loc_census_acs5_tract_geoid.astype(str)
+    # Chicago community area, or township outside the city.
+    community = d.loc_chicago_community_area_name.astype(object)
+    d["area"] = community.where(community.notna(), "township " + d.meta_township_code.astype(str)).astype(str)
+    d["value_age"] = (d.year - 2 - d.region.map(REASSESSED)) % 3
     d["vintage"] = d.loc_census_acs5_data_year.astype(float).astype(int)
     d["log_sale"] = np.log(d.meta_sale_price.astype(float))
     # Assessments are 10% of market value; a common factor cancels between groups.
@@ -151,6 +161,49 @@ def shuffle_tracts(table, rng):
     out = table.iloc[rng.permutation(len(table))].copy()
     out.index = table.index
     return out
+
+
+def tract_centers(test):
+    """Average sale location per tract, in roughly equal units east and north."""
+    c = test.groupby("tract")[["loc_longitude", "loc_latitude"]].mean().astype(float)
+    return c.assign(loc_longitude=c.loc_longitude * np.cos(np.radians(c.loc_latitude.mean())))
+
+
+def rotate_tracts(table, centers, rng):
+    """Placebo that keeps neighbors together.
+
+    Turns the demographic map by 60 to 300 degrees, half the time mirrored, and gives each tract
+    the demographics that land nearest to it. Shuffling makes neighboring tracts unrelated, which
+    real ones are not, so it cannot show whether intervals clustered by tract are too narrow.
+    """
+    xy = centers.loc[table.index].to_numpy()
+    xy = xy - xy.mean(axis=0)
+    angle = rng.uniform(np.pi / 3, 5 * np.pi / 3)
+    turn = np.array([[np.cos(angle), -np.sin(angle)], [np.sin(angle), np.cos(angle)]])
+    if rng.random() < 0.5:
+        turn = turn * [-1, 1]
+    source = xy @ turn.T
+    nearest = ((xy[:, None, :] - source[None, :, :]) ** 2).sum(axis=2).argmin(axis=1)
+    out = table.iloc[nearest].copy()
+    out.index = table.index
+    return out
+
+
+def usable_rotation(table, centers, rng, min_size=0.5, tries=1000):
+    """A rotated map in which every racial group keeps at least ``min_size`` of its tracts.
+
+    The county is not round, so some rotations push most of a group off the map. A few such maps
+    dominate the extremes (plan, section 12). Dropping poor rotations is standard for brain maps.
+    """
+    def sizes(t):
+        return label_tracts(t).race.value_counts().reindex(["black", "hispanic", "white"], fill_value=0)
+
+    floor = min_size * sizes(table)
+    for _ in range(tries):
+        out = rotate_tracts(table, centers, rng)
+        if (sizes(out) >= floor).all():
+            return out
+    raise ValueError("no rotation keeps every group large enough")
 
 
 # --- repeat-sale benchmark ---------------------------------------------------
@@ -258,7 +311,55 @@ def predict_lightgbm(train, test, features, rounds=1000):
     return model.predict(b)
 
 
+def predict_hedonic(train, test, features):
+    """A short textbook price regression: size, age, rooms, class, township and date."""
+    short = ["char_bldg_sf", "char_land_sf", "char_yrblt", "char_beds", "char_fbath", "char_class",
+             "meta_township_code", "time_sale_day"]
+    return predict_linear(train, test, [f for f in short if f in features])
+
+
+def predict_comparables(train, test, features, k=10, years=2):
+    """Mean log price of the k most similar recent sales, by place, size and age."""
+    from sklearn.neighbors import NearestNeighbors
+    recent = train[train.date > train.date.max() - pd.Timedelta(days=365.25 * years)]
+
+    def coordinates(d):
+        lat = d.loc_latitude.astype(float)
+        # One unit: about 1 km, 20% in floor area, or 20 years in age.
+        x = np.column_stack([d.loc_longitude.astype(float) * 82.5, lat * 111,
+                             np.log(d.char_bldg_sf.astype(float).clip(lower=1)) / 0.2,
+                             d.char_yrblt.astype(float) / 20])
+        return x
+
+    a, b = coordinates(recent), coordinates(test)
+    middle = np.nanmedian(a, axis=0)
+    a, b = (np.where(np.isfinite(m), m, middle) for m in (a, b))
+    near = NearestNeighbors(n_neighbors=min(k, len(a))).fit(a).kneighbors(b, return_distance=False)
+    return recent.log_sale.to_numpy()[near].mean(axis=1)
+
+
+def predict_forest(train, test, features, trees=100):
+    """Random forest on the same features as LightGBM, categories as integer codes."""
+    from sklearn.ensemble import RandomForestRegressor
+    num, cat = _split_types(train[features])
+    a, b = (d[num].astype(float) for d in (train, test))
+    middle = a.median().fillna(0)
+    a, b = a.fillna(middle), b.fillna(middle)
+    codes = {}
+    for c in cat:
+        levels = pd.Index(sorted(train[c].dropna().astype(str).unique()))
+        codes[c] = [levels.get_indexer(d[c].astype(object).where(d[c].notna(), "missing").astype(str))
+                    for d in (train, test)]
+    xa, xb = (np.column_stack([m.to_numpy()] + [codes[c][i] for c in cat]) for i, m in enumerate((a, b)))
+    jobs = int(os.environ.get("OMP_NUM_THREADS", 0)) or -1
+    model = RandomForestRegressor(trees, min_samples_leaf=5, max_features=1 / 3, max_samples=0.5,
+                                  n_jobs=jobs, random_state=0)
+    return model.fit(xa.astype(np.float32), train.log_sale).predict(xb.astype(np.float32))
+
+
 MODELS = {"linear": predict_linear, "lightgbm": predict_lightgbm}
+# Secondary. They widen the range of models; they do not add independent evidence.
+MORE_MODELS = {"hedonic": predict_hedonic, "comparables": predict_comparables, "forest": predict_forest}
 
 
 # --- audit -------------------------------------------------------------------
@@ -300,7 +401,8 @@ def unresolved(estimate, intervals):
     return estimate - max(hi for _, hi in intervals), estimate - min(lo for lo, _ in intervals)
 
 
-def compare(test, preds, group, focal, reference, benchmarks=BENCHMARKS, n_boot=2000, level=LEVEL):
+def compare(test, preds, group, focal, reference, benchmarks=BENCHMARKS, n_boot=2000, level=LEVEL,
+            cluster="tract"):
     """Primary A and B for one group contrast, on homes that have every benchmark."""
     group = np.asarray(group)
     use = np.isin(group, [focal, reference])
@@ -308,12 +410,13 @@ def compare(test, preds, group, focal, reference, benchmarks=BENCHMARKS, n_boot=
         use &= np.isfinite(test[f"log_{b}"].to_numpy())
     t, g = test[use], group[use]
     out = {"focal": focal, "reference": reference, "n_focal": int((g == focal).sum()),
-           "n_reference": int((g == reference).sum()), "tracts": int(t.tract.nunique()), "models": {}}
+           "n_reference": int((g == reference).sum()), "tracts": int(t.tract.nunique()),
+           "clusters": int(t[cluster].nunique()), "models": {}}
     if min(out["n_focal"], out["n_reference"]) == 0:
         return {**out, "gaps": {}, "skipped": "a group is empty"}
     for name, p in preds.items():
         rep = sensitivity_report({b: p[use] - t[f"log_{b}"].to_numpy() for b in benchmarks}, g,
-                                 focal, reference, cluster=t.tract.to_numpy(), n_boot=n_boot, level=level)
+                                 focal, reference, cluster=t[cluster].to_numpy(), n_boot=n_boot, level=level)
         first = benchmarks[0]
         out["models"][name] = {"direction": rep.direction, "envelope": rep.envelope,
                                "verdicts": {b: single_verdict(rep.intervals[b]) for b in benchmarks},
@@ -380,26 +483,34 @@ def coverage(test, pred, group, seed=0):
             for k in rep.shift}
 
 
-def audit(d, test, preds, table, folds, n_boot):
-    """Every group result in the plan, for one set of tract demographics."""
+def audit(d, test, preds, table, folds, n_boot, more=None, n_maps=1000):
+    """Every group result in the plan, for one set of tract demographics.
+
+    ``more`` holds predictions from extra model types, reported as secondary.
+    """
     labels = label_tracts(table)
     race = test.tract.map(labels.race).to_numpy()
     income = test.tract.map(labels.income).to_numpy()
     strict = test.tract.map(label_tracts(table, 0.7).race).to_numpy()
 
-    def run(t, g, pairs=PRIMARY, benchmarks=BENCHMARKS, mask=None):
-        p = preds
+    def run(t, g, pairs=PRIMARY, benchmarks=BENCHMARKS, mask=None, p=preds, cluster="tract"):
         if mask is not None:
-            p, t, g = {k: v[mask] for k, v in preds.items()}, t[mask], g[mask]
-        return [compare(t, p, g, f, r, benchmarks, n_boot) for f, r in pairs]
+            p, t, g = {k: v[mask] for k, v in p.items()}, t[mask], g[mask]
+        return [compare(t, p, g, f, r, benchmarks, n_boot, cluster=cluster) for f, r in pairs]
 
     out = {"primary": [{**r, "verdict": verdict(r)} for r in run(test, race)],
+           "sensitivity: resampling larger areas": run(test, race, cluster="area"),
            "sensitivity: assessed value from one year before":
                run(test, race, benchmarks=ONE_YEAR),
            "secondary: income": run(test, income, SECONDARY),
            "70% cutoff": run(test, strict)}
     for region in sorted(test.region.unique()):
         out[f"within {region}"] = run(test, race, mask=(test.region == region).to_numpy())
+    for age in sorted(test.value_age.dropna().unique()):
+        out[f"sensitivity: assessed value set {int(age)} years after a reassessment"] = run(
+            test, race, mask=(test.value_age == age).to_numpy())
+    if more:
+        out["secondary: more model types"] = run(test, race, p={**preds, **more})
 
     # Repeat sales: secondary, on resold homes only.
     def repeat(segment, min_years=MIN_YEARS):
@@ -416,25 +527,107 @@ def audit(d, test, preds, table, folds, n_boot):
         out[f"secondary: repeat sales{name}"] = run(t, race, benchmarks=WITH_REPEAT)
 
     return {"comparisons": out,
+            "rotated maps": map_test(test, preds, table, tract_centers(test), n=n_maps),
             "log(sale/assessed) on tract share": share_regression(test, table),
             "coverage": {m: coverage(test, p, race) for m, p in preds.items()}}
 
 
-def placebo_rates(test, preds, table, n, n_boot=400, seed=1):
-    """How often shuffled labels give a non-zero gap. Should be about 1 - LEVEL."""
+def placebo_rates(test, preds, table, n, n_boot=400, seed=1, centers=None):
+    """How often placebo labels give a non-zero gap. Should be about 1 - LEVEL.
+
+    Shuffles tracts, or with ``centers`` rotates the map so that neighbors stay together.
+    A home price pattern that is spread over whole districts makes rotated labels fail more often.
+    """
     rng = np.random.default_rng(seed)
     hits = {}
+    versions = [("primary", BENCHMARKS, "tract"), ("primary, larger areas", BENCHMARKS, "area"),
+                ("with repeat", WITH_REPEAT, "tract")]
     for _ in range(n):
-        race = test.tract.map(label_tracts(shuffle_tracts(table, rng)).race).to_numpy()
-        for title, benchmarks in (("primary", BENCHMARKS), ("with repeat", WITH_REPEAT)):
+        fake = shuffle_tracts(table, rng) if centers is None else usable_rotation(table, centers, rng)
+        race = test.tract.map(label_tracts(fake).race).to_numpy()
+        for title, benchmarks, cluster in versions:
             for f, r in PRIMARY:
-                res = compare(test, preds, race, f, r, benchmarks, n_boot)
+                try:
+                    res = compare(test, preds, race, f, r, benchmarks, n_boot, cluster=cluster)
+                except ValueError:  # a resample without one of the groups
+                    hits.setdefault(f"{title}: could not be computed", []).append(True)
+                    continue
+                hits.setdefault(f"{title}: could not be computed", []).append(False)
                 for k, (_, lo, hi, _) in res["gaps"].items():
                     hits.setdefault(f"{title}: gap {k}", []).append(lo > 0 or hi < 0)
                 for v in res["models"].values():
                     hits.setdefault(f"{title}: any direction", []).append(v["direction"] != "inconclusive")
                     hits.setdefault(f"{title}: verdict changes", []).append(v["outcome"] == "changes")
     return {k: float(np.mean(v)) for k, v in hits.items()}
+
+
+def group_gaps(test, preds):
+    """Function from a tract table to every primary gap, using per-tract totals for speed."""
+    code, tracts = pd.factorize(test.tract)
+    count = np.bincount(code)
+    y, assessed = test.log_sale.to_numpy(), test.log_assessed.to_numpy()
+    values = {"sale-assessed gap": assessed - y}
+    for name, p in preds.items():
+        values[f"{name} vs sale"], values[f"{name} vs assessed"] = p - y, p - assessed
+    sums = {k: np.bincount(code, weights=v) for k, v in values.items()}
+
+    def gaps(table):
+        race = label_tracts(table).race.reindex(tracts).to_numpy()
+        out = {}
+        for f, r in PRIMARY:
+            a, b = race == f, race == r
+            for k, total in sums.items():
+                out[f"{f} vs {r}: {k}"] = (total[a].sum() / count[a].sum() - total[b].sum() / count[b].sum()
+                                           if a.any() and b.any() else np.nan)
+        return out
+    return gaps
+
+
+def rotated_sizes(test, preds, table, centers, n=1000, seed=0):
+    """Absolute gaps over n rotated maps. Never evaluates the unrotated table."""
+    gaps, rng = group_gaps(test, preds), np.random.default_rng(seed)
+    return pd.DataFrame([gaps(usable_rotation(table, centers, rng)) for _ in range(n)]).abs()
+
+
+def map_test(test, preds, table, centers, n=1000, seed=0, level=LEVEL):
+    """Is a gap larger than arbitrary clustered areas of the same kind would show?
+
+    For each contrast and quantity: the gap under ``table``, the size that rotated maps stay
+    under ``level`` of the time, and the share of rotated maps with a gap at least as large.
+    Rotated maps are an approximation: tracts near the county edge get repeated labels. Under
+    shuffled labels the needed size is too small, because the shuffled map is not clustered.
+    """
+    turned = rotated_sizes(test, preds, table, centers, n, seed)
+    return {k: {"gap": float(v), "needed": float(turned[k].quantile(level)),
+                "share as large": float((1 + (turned[k] >= abs(v)).sum()) / (1 + turned[k].notna().sum()))}
+            for k, v in group_gaps(test, preds)(table).items()}
+
+
+def refit_check(train, test, preds, race, features, n, seed=0, models=None):
+    """Section 7 check: how much wider do intervals get when models are refit?
+
+    Each draw resamples tracts, refits on the resampled training sales and scores the resampled
+    test sales, once with the refit model and once with the original predictions. Returns the
+    standard deviation of the disparity against sale price both ways. The gap between benchmarks
+    does not involve the model, so refitting cannot change it.
+    """
+    models = models or MODELS
+    names = np.unique(np.concatenate([train.tract.unique(), test.tract.unique()]))
+    train_code, test_code = (np.searchsorted(names, d.tract.to_numpy()) for d in (train, test))
+    y = test.log_sale.to_numpy()
+    rng = np.random.default_rng(seed)
+    draws = {}
+    for _ in range(n):
+        weight = np.bincount(rng.integers(0, len(names), len(names)), minlength=len(names))
+        sample = train.iloc[np.repeat(np.arange(len(train)), weight[train_code])]
+        w = weight[test_code]
+        for name, fit in models.items():
+            for kind, p in (("fixed", preds[name]), ("refit", fit(sample, test, features))):
+                for f, r in PRIMARY:
+                    a, b = (np.average((p - y)[race == g], weights=w[race == g]) for g in (f, r))
+                    draws.setdefault(f"{name}, {f} vs {r}", {}).setdefault(kind, []).append(a - b)
+    return {k: {"sd fixed": float(np.std(v["fixed"], ddof=1)), "sd refit": float(np.std(v["refit"], ddof=1)),
+                "refits": n} for k, v in draws.items()}
 
 
 # --- command line ------------------------------------------------------------
@@ -457,20 +650,24 @@ def show(result):
         print(f"\n== {title}")
         for r in rows:
             print(f"  {r['focal']} vs {r['reference']}: {r['n_focal']:,} vs {r['n_reference']:,} sales, "
-                  f"{r['tracts']} tracts" + (f"  -> {r['verdict']}" if "verdict" in r else ""))
+                  f"{r['tracts']} tracts, {r['clusters']} clusters" + (f"  -> {r['verdict']}" if "verdict" in r else ""))
             for m, v in r["models"].items():
                 said = ", ".join(f"{b}: {x}" for b, x in v["verdicts"].items())
                 one, every = v["unresolved, first benchmark only"], v["unresolved, all benchmarks"]
-                print(f"    {m:<9} {v['outcome']} ({said}); unresolved {every[0]:+.3f} to {every[1]:+.3f}, "
+                print(f"    {m:<11} {v['outcome']} ({said}); unresolved {every[0]:+.3f} to {every[1]:+.3f}, "
                       f"on one benchmark {one[0]:+.3f} to {one[1]:+.3f}")
             for k, (e, lo, hi, kind) in r["gaps"].items():
                 print(f"    gap {k:<16} {e:+.3f} [{lo:+.3f}, {hi:+.3f}]  {kind}")
             for m, v in r["models"].items():
                 cells = "  ".join(f"{b} {e:+.3f} [{lo:+.3f}, {hi:+.3f}]" for b, (e, lo, hi) in v["estimates"].items())
-                print(f"    {m:<9} {v['direction']:<12} {cells}")
+                print(f"    {m:<11} {v['direction']:<12} {cells}")
     print("\n== log(sale/assessed) on tract share, 0 to 1")
     for k, (e, lo, hi) in result["log(sale/assessed) on tract share"].items():
         print(f"  {k:<9} {e:+.3f} [{lo:+.3f}, {hi:+.3f}]")
+    print("\n== against rotated maps (secondary)")
+    for k, v in result["rotated maps"].items():
+        print(f"  {k:<42} gap {v['gap']:+.3f}  needed {v['needed']:.3f}  "
+              f"maps with a gap as large {v['share as large']:.1%}")
     print("\n== coverage, target 90%")
     for m, groups in result["coverage"].items():
         for g, v in groups.items():
@@ -488,11 +685,18 @@ def main(argv=None):
     ap.add_argument("--rounds", type=int, default=1000, help="LightGBM trees")
     ap.add_argument("--seed", type=int, default=0, help="seed for shuffling labels")
     ap.add_argument("--placebo", type=int, default=0, help="only estimate error rates, over N shuffles")
+    ap.add_argument("--rotate", action="store_true", help="with --placebo: rotate the map instead of shuffling")
+    ap.add_argument("--refits", type=int, default=0, help="only compare intervals with and without N refits")
+    ap.add_argument("--more-models", action="store_true", help="secondary: add three more model types")
     ap.add_argument("--out", help="write results as JSON")
     a = ap.parse_args(argv)
     check_unblinding(a.real_labels, a.period, a.out)
     if a.placebo and a.real_labels:
         raise SystemExit("--placebo always uses shuffled labels; drop --real-labels.")
+    if a.rotate and not a.placebo:
+        raise SystemExit("--rotate only applies with --placebo.")
+    if a.placebo and a.refits:
+        raise SystemExit("Run --placebo and --refits separately.")
 
     raw = load(a.data)
     features = feature_names(raw.columns)
@@ -508,22 +712,40 @@ def main(argv=None):
 
     preds = {"linear": predict_linear(train, test, features),
              "lightgbm": predict_lightgbm(train, test, features, a.rounds)}
+    more = {k: f(train, test, features) for k, f in MORE_MODELS.items()} if a.more_models else {}
     y = test.log_sale.to_numpy()
-    for m, p in preds.items():
-        print(f"  {m:<9} test error sd {np.std(y - p):.3f}, R2 of log price {1 - np.var(y - p) / np.var(y):.3f}")
+    for m, p in {**preds, **more}.items():
+        print(f"  {m:<11} test error sd {np.std(y - p):.3f}, R2 of log price {1 - np.var(y - p) / np.var(y):.3f}")
 
     table = tract_table(test, pd.read_csv(RACE, dtype={"geoid": str}))
     if a.placebo:
-        print(f"\nShare of intervals excluding zero over {a.placebo} shuffles (nominal {1 - LEVEL:.1%})")
-        result = placebo_rates(test, preds, table, a.placebo, seed=a.seed)
+        print(f"\nShare of intervals excluding zero over {a.placebo} {'rotations' if a.rotate else 'shuffles'} (nominal {1 - LEVEL:.1%})")
+        result = placebo_rates(test, preds, table, a.placebo, seed=a.seed,
+                               centers=tract_centers(test) if a.rotate else None)
         for k, v in result.items():
-            print(f"  {k:<34} {v:.1%}")
+            print(f"  {k:<44} {v:.1%}")
+        if a.rotate:
+            sizes = rotated_sizes(test, preds, table, tract_centers(test), seed=a.seed)
+            result["size needed"] = sizes.quantile(LEVEL).to_dict()
+            print(f"\nGap size that rotated maps stay under {LEVEL:.1%} of the time (1,000 rotations)")
+            for k, v in result["size needed"].items():
+                print(f"  {k:<44} {v:.3f}   median {sizes[k].median():.3f}")
     else:
         if not a.real_labels:
             table = shuffle_tracts(table, np.random.default_rng(a.seed))
             print("\n*** PLACEBO: tract demographics are shuffled. These are not findings. ***")
-        result = audit(d, test, preds, table, folds, a.n_boot)
-        show(result)
+        if a.refits:
+            race = test.tract.map(label_tracts(table).race).to_numpy()
+            fits = {"linear": predict_linear,
+                    "lightgbm": lambda x, t, f: predict_lightgbm(x, t, f, a.rounds)}
+            result = refit_check(train, test, preds, race, features, a.refits, a.seed, fits)
+            print(f"\nSpread of the disparity against sale price over {a.refits} tract resamples")
+            for k, v in result.items():
+                print(f"  {k:<30} fixed {v['sd fixed']:.4f}  refit {v['sd refit']:.4f}  "
+                      f"ratio {v['sd refit'] / v['sd fixed']:.2f}")
+        else:
+            result = audit(d, test, preds, table, folds, a.n_boot, more)
+            show(result)
     if a.out:
         payload = {"period": a.period, "real_labels": a.real_labels, "keep_outliers": a.keep_outliers,
                    "counts": counts, "result": result}

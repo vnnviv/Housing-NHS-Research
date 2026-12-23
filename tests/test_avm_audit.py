@@ -33,6 +33,9 @@ def make_raw(n_parcels=6000, seed=0):
         "ind_pin_is_prorated": False, "sv_is_outlier": False, "char_recent_renovation": False,
         "loc_census_acs5_tract_geoid": [f"T{t:02d}" for t in tract],
         "acs5_median_income_household_past_year": 40000.0 + 1000 * tract, "char_bldg_sf": sqft,
+        "loc_chicago_community_area_name": np.where(tract % 2, "area " + pd.Series(tract // 6).astype(str), None),
+        "loc_longitude": -87.7 + 0.01 * (tract % 10), "loc_latitude": 41.8 + 0.01 * (tract // 10),
+        "char_yrblt": 1950.0,
         "time_sale_day": (when * 365.25).astype(int)})
     d["loc_census_acs5_data_year"] = d.meta_sale_date.dt.year.astype(str)
     return d
@@ -98,7 +101,8 @@ def test_features_leave_out_assessed_values_people_and_tax_bill():
     f = m.feature_names(["char_beds", "meta_board_tot", "meta_sale_buyer_name", "loc_property_address",
                          "other_tax_bill_amount_total", "other_tax_bill_rate", "sv_is_outlier"])
     assert f == ["char_beds", "other_tax_bill_rate", "meta_township_code", "meta_nbhd_code"]
-    assert not any("name" in k or "address" in k for k in m.KEYS if k != "meta_triad_name")
+    assert not any("name" in k or "address" in k for k in m.KEYS
+                   if k not in ("meta_triad_name", "loc_chicago_community_area_name"))  # places, not people
 
 
 def test_index_recovers_growth():
@@ -200,7 +204,7 @@ def test_missing_race_data_is_an_error(study):
 
 def test_full_audit_runs(study, capsys):
     d, test, preds, table, folds = study
-    result = m.audit(d, test, preds, table, folds, n_boot=50)
+    result = m.audit(d, test, preds, table, folds, n_boot=50, n_maps=5)
     m.show(result)
     assert "index per tract group" in capsys.readouterr().out
     primary, secondary = result["comparisons"]["primary"][0], result["comparisons"]["secondary: repeat sales"][0]
@@ -255,3 +259,120 @@ def test_linear_handles_missing_categories_and_empty_columns():
     train, test = d[d.year < 2020], d[d.year >= 2020]
     p = m.predict_linear(train, test, ["char_bldg_sf", "char_kind", "other_new"])
     assert np.isfinite(p).all()
+
+
+def test_area_is_community_area_or_township_and_value_age_follows_the_cycle():
+    raw = make_raw(60)
+    raw["meta_triad_name"] = np.resize(["City", "North", "South"], len(raw))
+    d, _ = m.prepare(raw)
+    city = d.loc_chicago_community_area_name.notna()
+    assert d.area[city].str.startswith("area ").all() and (d.area[~city] == "township 70").all()
+    # The value used is from two years before the sale; Chicago was reassessed in 2018 and 2021.
+    age = d.groupby(["region", "year"]).value_age.first()
+    assert (age["City", 2020], age["City", 2021]) == (0, 1)
+    assert (age["North", 2020], age["North", 2021]) == (2, 0)
+    assert (age["South", 2020], age["South", 2021]) == (1, 2)
+
+
+def test_clustering_on_larger_areas_changes_only_the_intervals(study):
+    _, test, preds, table, _ = study
+    race = test.tract.map(m.label_tracts(table).race).to_numpy()
+    by_block = test.assign(area=test.tract.str[1:].astype(int) // 5)
+    a, b = (m.compare(by_block, preds, race, "black", "white", n_boot=100, cluster=c) for c in ("tract", "area"))
+    assert a["clusters"] == 40 and b["clusters"] == 8
+    assert a["gaps"]["sale-assessed"][0] == b["gaps"]["sale-assessed"][0]
+    assert a["gaps"]["sale-assessed"][1:3] != b["gaps"]["sale-assessed"][1:3]
+
+
+def test_rotation_keeps_neighbors_together_and_moves_the_map(study):
+    _, test, _, table, _ = study
+    side = 24
+    x, y = np.meshgrid(np.arange(side), np.arange(side))
+    names = [f"G{i:03d}" for i in range(side * side)]
+    centers = pd.DataFrame({"loc_longitude": x.ravel(), "loc_latitude": y.ravel()}, index=names, dtype=float)
+    grid = pd.DataFrame({"black": (x.ravel() < side / 2).astype(float)}, index=names)
+
+    def neighbors_alike(t):
+        v = t.black.to_numpy().reshape(side, side)
+        return (v[:, 1:] == v[:, :-1]).mean()
+
+    rng = np.random.default_rng(0)
+    for _ in range(5):
+        turned = m.rotate_tracts(grid, centers, rng)
+        assert list(turned.index) == names and neighbors_alike(turned) > 0.9
+        assert neighbors_alike(m.shuffle_tracts(grid, rng)) < 0.6
+    assert not m.rotate_tracts(grid, centers, rng).equals(grid)
+
+
+def test_placebo_rates_cover_both_kinds_and_both_clusterings(study):
+    _, test, preds, table, _ = study
+    for centers in (None, m.tract_centers(test)):
+        rates = m.placebo_rates(test, preds, table, 2, n_boot=20, centers=centers)
+        assert "primary: verdict changes" in rates or rates["primary: could not be computed"] == 1
+        assert all(0 <= v <= 1 for v in rates.values())
+
+
+def test_refit_check_adds_model_uncertainty(study):
+    d, test, _, table, _ = study
+    train = d[d.year < 2020]
+    race = test.tract.map(m.label_tracts(table).race).to_numpy()
+
+    def tract_mean(a, b, _):  # depends on nothing but the resampled training sales
+        return np.full(len(b), a.log_sale.mean()) + (race == "black") * a.log_sale.head(50).mean()
+
+    preds = {"toy": tract_mean(train, test, None)}
+    out = m.refit_check(train, test, preds, race, [], 20, models={"toy": tract_mean})
+    row = out["toy, black vs white"]
+    assert row["refits"] == 20 and row["sd refit"] > row["sd fixed"] > 0
+    same = m.refit_check(train, test, preds, race, [], 5, models={"toy": lambda *_: preds["toy"]})
+    assert same["toy, black vs white"]["sd refit"] == pytest.approx(same["toy, black vs white"]["sd fixed"])
+
+
+@pytest.mark.parametrize("name", m.MORE_MODELS)
+def test_extra_models_predict(name):
+    pytest.importorskip("sklearn")
+    d, _ = m.prepare(make_raw(1000))
+    d["char_class"] = np.where(d.char_bldg_sf > 1500, "a", None)
+    train, test = d[d.year < 2020], d[d.year >= 2020]
+    p = m.MORE_MODELS[name](train, test, ["char_bldg_sf", "char_class", "meta_township_code", "time_sale_day"])
+    assert np.isfinite(p).all() and np.corrcoef(p, test.log_sale)[0, 1] > 0.8
+
+
+def test_extra_models_are_reported_as_secondary_only(study):
+    d, test, preds, table, folds = study
+    out = m.audit(d, test, preds, table, folds, 30, more={"copy": preds["linear"]}, n_maps=5)["comparisons"]
+    assert set(out["secondary: more model types"][0]["models"]) == {"linear", "copy"}
+    assert set(out["primary"][0]["models"]) == {"linear"}
+
+
+def test_map_test_separates_a_group_gap_from_a_regional_pattern():
+    side = 20
+    x, y = (v.ravel() for v in np.meshgrid(np.arange(side), np.arange(side)))
+    names = np.array([f"G{i:03d}" for i in range(side * side)])
+    centers = pd.DataFrame({"loc_longitude": x, "loc_latitude": y}, index=names, dtype=float)
+    patches = np.random.default_rng(1).random((5, 5)) < 0.5  # irregular, so turning it does not repeat it
+    block = patches[x // 4, y // 4]
+    table = pd.DataFrame({"black": block * 1.0, "hispanic": 0.0, "white": ~block * 1.0,
+                          "income": np.arange(side * side, dtype=float)}, index=names)
+    noise = np.random.default_rng(0).normal(0, 0.01, side * side)
+
+    def run(assessed):
+        test = pd.DataFrame({"tract": names, "log_sale": 0.0, "log_assessed": assessed + noise})
+        return m.map_test(test, {"flat": np.zeros(side * side)}, table, centers, n=200)
+
+    tied = run(-0.1 * block)["black vs white: sale-assessed gap"]
+    assert tied["gap"] == pytest.approx(-0.1, abs=0.005) and tied["share as large"] < 0.05
+    slope = run(0.02 * x)["black vs white: sale-assessed gap"]  # spread across the map, not tied to groups
+    assert slope["share as large"] > 0.05 and slope["needed"] > 0.02
+    empty = run(0 * x)["hispanic vs white: sale-assessed gap"]
+    assert np.isnan(empty["gap"])
+
+
+def test_usable_rotation_keeps_groups_large_or_fails(study):
+    _, test, _, table, _ = study
+    centers, rng = m.tract_centers(test), np.random.default_rng(0)
+    for _ in range(5):
+        sizes = m.label_tracts(m.usable_rotation(table, centers, rng)).race.value_counts()
+        assert (sizes.reindex(["black", "hispanic", "white"], fill_value=0) >= 10).all()
+    with pytest.raises(ValueError):
+        m.usable_rotation(table, centers, rng, min_size=2.0, tries=3)
