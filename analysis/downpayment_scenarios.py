@@ -12,8 +12,8 @@ See METHODOLOGY in the companion results file for why.
 Stdlib only. Python 3.9+.
 
 Usage (Windows CMD, from the repo root):
-    python analysis\downpayment_scenarios.py
-    python analysis\downpayment_scenarios.py --refresh    (re-pull Assessor data)
+    python analysis/downpayment_scenarios.py
+    python analysis/downpayment_scenarios.py --refresh    (re-pull Assessor data)
 """
 
 import argparse
@@ -328,8 +328,8 @@ def build_report(bench):
 
     add("# NHS Down-Payment Scenarios — Compton Benchmark")
     add("")
-    add(f"Generated from `downpayment_scenarios.py`. Rate as of 2026-09-17; "
-        f"Assessor data pulled 2026-09-18.")
+    add("Generated from `downpayment_scenarios.py`. Rate as of 2026-09-17; "
+        "Assessor data pulled 2026-09-18.")
     add("")
 
     # --- price benchmark -------------------------------------------------

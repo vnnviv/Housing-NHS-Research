@@ -28,7 +28,6 @@ Usage (Windows CMD, from the repo root):
 
 import argparse
 import itertools
-import math
 from dataclasses import dataclass, replace
 from pathlib import Path
 

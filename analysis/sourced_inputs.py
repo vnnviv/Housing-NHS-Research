@@ -30,7 +30,6 @@ Usage (Windows CMD, from the repo root):
 """
 
 import argparse
-import csv
 import statistics
 import urllib.request
 import xml.etree.ElementTree as ET

@@ -116,8 +116,8 @@ See the draft plan, [`docs/paper2-analysis-plan-DRAFT.md`](../docs/paper2-analys
 
 ## Status
 
-Early. The API is not stable. Version 0.2.0 removed `SensitivityReport.robust`; use `direction`. The synthetic results are reproducible; nothing here has yet been run against real parcel data.
+Early. The API is not stable. Version 0.2.0 removed `SensitivityReport.robust`; use `direction`. The synthetic results are reproducible; on real parcel data the package has been run only with placebo group labels ([`analysis/avm_audit.py`](../analysis/avm_audit.py)).
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](../LICENSE).
