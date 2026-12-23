@@ -2,7 +2,8 @@
 
 **Status: DRAFT, 2026-12-23. Not in effect.** All design choices are made. On 2026-12-23 the
 assessed value moved to two tax years before the sale and the model verdicts became the headline
-(section 13). Section 12 records the blinded trial runs. Section 11 lists what is left. Date and commit the final version before computing any group difference on real sales. This plan is
+(section 13). Section 12 records the blinded trial runs, including a **problem found later that day:
+the intervals do not allow for neighborhoods clustering together**. Section 11 lists what is left. Date and commit the final version before computing any group difference on real sales. This plan is
 separate from `ANALYSIS-PLAN.md`, which governs the affordability work.
 
 ## 1. Question
@@ -147,6 +148,11 @@ These are not independent. The paper says so and shows results by reassessment e
 
 No race variable enters any model.
 
+**Secondary (added 2026-12-23, blind):** three more model types, `--more-models`: a short price
+regression, the average of ten similar recent sales, and a random forest. They show whether the
+verdicts are peculiar to two models. They share homes and benchmarks, so they are not more
+evidence about how often verdicts change. The headline stays at two models.
+
 ## 7. Sample, splits, inference
 
 - Drop CCAO-flagged outliers, multi-card and prorated parcels. Report counts at each step, and
@@ -210,6 +216,7 @@ recorded sale prices for one are in hand by 2027-03-15.
 - [x] Confirm which year's assessment the prior-year column holds (section 5)
 - [x] Confirm when final (Board of Review) values are published (section 13)
 - [x] Read the terms of use for Cook County's data (section 13)
+- [ ] Decide how to handle clustered neighborhoods in the headline (section 12, last part)
 - [ ] Email the Assessor's data team to confirm research use and publication of derived results
 
 ## 12. Blinded trial run (2026-12-22)
@@ -269,8 +276,8 @@ trees; the assessor's features except the tax bill amount, which is computed fro
 value; neighborhood and school codes left out of the linear model; half of test parcels used to
 calibrate coverage.
 
-**Not built yet:** the assessor's own model, refitting on tract resamples, the larger-area
-resampling, and the check by years since reassessment.
+**Not built yet:** the assessor's own model. (Refitting, larger-area resampling and the check by
+years since reassessment were built 2026-12-23; results below.)
 
 ### Rerun after the 2026-12-23 changes, still blinded
 
@@ -292,6 +299,56 @@ Development period, 91,802 test sales, 501 shuffles. Model fit is unchanged (R²
 - **"It does not matter much" is now nearly out of reach.** It needs a half-width below 0.02, which
   happened in 5 of 40 and 0 of 40 shuffles. In this period the realistic outcomes are "matters" and
   "undetermined". The threshold was not changed to fit.
+
+### Clustered neighborhoods: an open problem for the headline (2026-12-23, still blinded)
+
+Shuffling makes every tract unrelated to its neighbors. Real demographic groups are clustered, and so
+are assessment errors. `--placebo N --rotate` keeps neighbors together instead: it turns the
+demographic map by 60 to 300 degrees, sometimes mirrored, and gives each tract whatever lands nearest.
+Development period, 91,802 test sales. No unrotated result was computed or seen.
+
+| Share of placebo maps | Shuffled (300) | Rotated (400) | Rotated, resampling larger areas |
+|---|---|---|---|
+| Assessment gap interval excludes zero (nominal 2.5%) | 3.5% | **68%** | 32% |
+| A direction is stated for a model | 1.2% | 40% | 10% |
+| **A model's verdict changes** | 0.4% | **28%** | 15% |
+
+**What this means.** Compare almost any two clustered sets of Cook County neighborhoods and the
+two benchmarks will often disagree. So a verdict change, on its own, would not show anything about race.
+Earlier entries calling false alarms "rare" hold only for unclustered groups.
+
+**What it does not mean.** These are not all false alarms. Areas really do differ in how far
+assessments trail prices, so a rotated gap can be real. The test cannot separate that from intervals
+that are too narrow. A gap between two real groups is still a gap. What changes is the claim about why.
+
+**Size needed to stand out.** Rotated maps stay under these sizes 97.5% of the time:
+
+| Quantity, log points | Black versus White | Hispanic versus White |
+|---|---|---|
+| Sale-versus-assessed gap | 0.056 | 0.080 |
+| LightGBM disparity against sale price | 0.054 | 0.052 |
+| LightGBM disparity against assessed value | 0.067 | 0.127 |
+| Linear disparity against sale price | 0.076 | 0.122 |
+| Linear disparity against assessed value | 0.107 | 0.202 |
+
+All are well above the 0.02 threshold in section 4.
+
+**Limits of the method.** The county is not round, so rotations repeat edge tracts and drop others. A
+map is used only if each group keeps at least half its tracts. That rule was added after the first 400
+rotations, when a few poor maps set the extremes (0.16 instead of 0.056 for the Black-White gap). It
+left the rates almost unchanged (67% to 68%, and 24% to 28%). Rotation tests are standard for brain maps and are known to be
+imperfect there.
+
+**Proposed, not decided:** keep the headline and intervals, use larger-area intervals as the main
+ones, and report beside each result the share of rotated maps that match it (`map_test`, already in
+the audit output). State any verdict change as "for these neighborhoods", never "because of race".
+
+**Refitting the models** (52 tract resamples in four runs, shuffled labels) widens the spread of the
+disparity by about 0% to 5% for LightGBM and about 35% to 40% for the linear model. The linear figure is
+unstable, from 0.9 to 1.9 times across runs. The gap between benchmarks does not involve the model.
+
+**More models:** R² of log price is .64 (short regression), .71 (forest) and .75 (ten similar sales),
+against .73 (linear) and .78 (LightGBM).
 
 ## 13. Prior work, value dates and data terms (checked 2026-12-22)
 
@@ -315,6 +372,22 @@ search of abstracts and selected passages, not a systematic review:
 | Mikhaeil et al., arXiv 2403.00639 | Label error correlated with predictors carries into prediction error |
 | Ambrose et al., *Review of Finance* 2026 | **Benchmark choice changes the size of a racial gap in housing.** The appraisal discount for Black owners is 0.5 to 0.9 points against an AVM and 4.1 points against their preferred benchmark |
 | arXiv 2611.11783 | Same county and data; mailed, certified and Board values give nearly the same reform effect |
+
+**Added 2026-12-23, from a second search.** Three preprints are closer than anything above:
+
+| Paper | Overlap |
+|---|---|
+| Juni et al., arXiv 2607.07852 | **A fairness verdict changes with the reference label.** Same predictions, expert versus machine labels: the age verdict goes from not significant to significant. One anatomy, one model architecture |
+| Kulshreshtha et al., arXiv 2610.03825 | Holds the output fixed, swaps the reference, and reports a "reference-sensitivity band" beside the score. No demographic groups |
+| Jafta et al., arXiv 2611.37270 | Fairness audits where outcomes cluster in space. In simulations, ignoring clustering flags 15.9% of fair systems. Says error rates cannot be learned from real data |
+
+Also relevant: Fawkes et al., "The Fragility of Fairness" (NeurIPS 2024 Datasets and Benchmarks,
+arXiv 2410.09600), sensitivity of fairness metrics to measurement bias over 14 datasets; and Smith et al., FAccT 2026
+(arXiv 2605.15020), 26 million sales, which names sale price as a contested measure of value and
+leaves the question open. Only passages of these were read. Read them in full before citing.
+
+So "the verdict can change with the benchmark" is no longer new by itself. What none of the passages
+read shows is both problems together on real data, with an audit rule that handles them.
 
 **Consequence.** The algebra and the assessment gap cannot carry the paper, and "benchmarks can change the
 answer in housing" has already been shown for appraisals. Given the published gap, some

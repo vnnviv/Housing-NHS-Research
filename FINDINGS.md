@@ -1,6 +1,18 @@
 # Findings
 
-Dated log of results and corrections, newest first. BSR and coverage results are all from synthetic data.
+Dated log of results and corrections, newest first. Until 2026-12-22, BSR and coverage results are all from synthetic data; since then the code has also run on real sales with placebo group labels.
+
+---
+
+## 2026-12-23 (latest): Clustered neighborhoods break the blinded check, and closer prior work
+
+- **The audit's error rates are not under control for clustered groups.** Fake labels that keep neighbors together (the demographic map, rotated) give a verdict change in **28%** of model results over 400 maps, against 0.4% when labels are shuffled. The benchmark gap excludes zero 68% of the time, against 3.5%. Resampling larger areas lowers these to 15% and 32%, which is not enough.
+- **Reading.** Most clustered areas differ in how far assessments trail prices. A verdict change alone would say nothing specific to race. Some rotated gaps are real differences between areas, not errors.
+- **This corrects the entry below**, which called false verdict changes rare.
+- **Size needed to stand out from rotated maps:** 0.056 (Black versus White) and 0.080 (Hispanic versus White) log points for the benchmark gap.
+- **Closer prior work found.** arXiv 2607.07852 already shows a fairness verdict changing with the reference label; 2610.03825 reports a reference-sensitivity band; 2611.37270 treats spatial clustering in fairness audits by simulation.
+- **Added to the code, blind:** larger-area intervals, rotated maps, years since reassessment, refitting, three secondary models.
+- **No real group result has been seen.** Details: `docs/paper2-analysis-plan-DRAFT.md`, sections 12 and 13.
 
 ---
 
@@ -8,7 +20,7 @@ Dated log of results and corrections, newest first. BSR and coverage results are
 
 - **Assessed value now comes from two tax years before the sale**, which was always final by then. The column was checked against actual values in 13,987 parcel-years; all match. The one-year value is a sensitivity.
 - **The headline is now each model's verdict under each benchmark.** The sale-versus-assessed gap is reported as a replication of Avenancio-León and Howard (2022).
-- **Blinded rerun, 501 shuffles, 91,802 sales.** A verdict changed falsely in 0.9% of model results. The gap interval excluded zero 3.2% of the time (nominal 2.5%). **No real group result has been seen.**
+- **Blinded rerun, 501 shuffles, 91,802 sales** (shuffling ignores clustering; see the entry above). A verdict changed falsely in 0.9% of model results. The gap interval excluded zero 3.2% of the time (nominal 2.5%). **No real group result has been seen.**
 - **Cost.** Intervals are slightly wider than the 0.02 threshold, so "it does not matter much" is nearly out of reach in 2020-21.
 - **Limit.** Two models and two comparisons give four verdicts, which cannot support a claim about how often verdicts change in general.
 
