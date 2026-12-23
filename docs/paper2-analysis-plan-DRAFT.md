@@ -343,6 +343,11 @@ imperfect there.
 ones, and report beside each result the share of rotated maps that match it (`map_test`, already in
 the audit output). State any verdict change as "for these neighborhoods", never "because of race".
 
+**Added later on 2026-12-23, still blinded:** `docs/detection-simulation.md` tests the proposal above.
+Against errors with a known zero gap, larger-area intervals still give false alarms 23% to 29% of the
+time and turned maps 5% to 6%. So larger-area intervals should not be the main test for a claim about
+race. No design choice has been changed here.
+
 **Refitting the models** (52 tract resamples in four runs, shuffled labels) widens the spread of the
 disparity by about 0% to 5% for LightGBM and about 35% to 40% for the linear model. The linear figure is
 unstable, from 0.9 to 1.9 times across runs. The gap between benchmarks does not involve the model.

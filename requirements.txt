@@ -6,5 +6,6 @@ pandas>=2.0
 pyarrow
 lightgbm
 scikit-learn
+scipy
 matplotlib
 pymupdf
