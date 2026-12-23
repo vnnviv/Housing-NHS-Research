@@ -1,5 +1,9 @@
 """Paper 2: does the choice of benchmark change an AVM fairness audit?
 
+The headline is each model's verdict under each benchmark. The gap between sale price
+and assessed value is the published "assessment gap" (Avenancio-Leon and Howard, 2022),
+so it is reported as a replication.
+
 Implements docs/paper2-analysis-plan-DRAFT.md on Cook County Assessor sales.
 
 BLINDING. By default tract demographics are shuffled across tracts, so every group
@@ -42,13 +46,14 @@ FOLDS = 5
 MAX_ANNUAL = 0.35         # sensitivity only
 MIN_YEARS = 2             # between repeat sales; quicker resales are often flips
 BENCHMARKS = ["sale", "assessed"]              # primary, on every test sale
+ONE_YEAR = ["sale", "assessed_1yr"]            # sensitivity: often not final when the home sold
 WITH_REPEAT = ["sale", "assessed", "repeat"]   # secondary, on resold homes only
 PRIMARY = [("black", "white"), ("hispanic", "white")]
 SECONDARY = [("low_income", "high_income")]
 
 # Names and addresses are never read.
 KEYS = ["meta_pin", "meta_sale_document_num", "meta_sale_date", "meta_sale_price",
-        "meta_1yr_pri_board_tot", "meta_triad_name", "meta_township_code", "meta_nbhd_code",
+        "meta_1yr_pri_board_tot", "meta_2yr_pri_board_tot", "meta_triad_name", "meta_township_code", "meta_nbhd_code",
         "ind_pin_is_multicard", "ind_pin_is_prorated", "sv_is_outlier", "char_recent_renovation",
         "loc_census_acs5_tract_geoid", "loc_census_acs5_data_year",
         "acs5_median_income_household_past_year"]
@@ -87,7 +92,7 @@ def prepare(raw, keep_outliers=False):
     counts["single card"] = len(d)
     d = d[~flag("ind_pin_is_prorated")]
     counts["not prorated"] = len(d)
-    d = d[(d.meta_sale_price > 0) & (d.meta_1yr_pri_board_tot > 0)
+    d = d[(d.meta_sale_price > 0) & (d.meta_2yr_pri_board_tot > 0)
           & d.loc_census_acs5_tract_geoid.notna()].copy()
     counts["price, prior value and tract present"] = len(d)
 
@@ -99,7 +104,11 @@ def prepare(raw, keep_outliers=False):
     d["vintage"] = d.loc_census_acs5_data_year.astype(float).astype(int)
     d["log_sale"] = np.log(d.meta_sale_price.astype(float))
     # Assessments are 10% of market value; a common factor cancels between groups.
-    d["log_assessed"] = np.log(d.meta_1yr_pri_board_tot.astype(float) * 10)
+    # Two tax years back: the Board of Review often finishes a year's values after the
+    # next year's sales have begun (plan, section 13).
+    d["log_assessed"] = np.log(d.meta_2yr_pri_board_tot.astype(float) * 10)
+    one_year = d.meta_1yr_pri_board_tot.astype(float)
+    d["log_assessed_1yr"] = np.log(one_year.where(one_year > 0) * 10)
     d = d.sort_values(["meta_pin", "date"]).reset_index(drop=True)
 
     prior = d.groupby("meta_pin")[["log_sale", "quarter", "date"]].shift()
@@ -264,6 +273,33 @@ def classify_gap(estimate, interval, threshold=THRESHOLD):
     return "undetermined"
 
 
+def single_verdict(interval):
+    """What an audit using only this benchmark would say."""
+    lo, hi = interval
+    return "positive" if lo > 0 else "negative" if hi < 0 else "none"
+
+
+def model_outcome(verdicts, gap_kinds):
+    """Does the benchmark change what this model's audit says?
+
+    "changes" also needs a benchmark gap that matters. One interval excluding zero while
+    another does not is weak evidence that the two differ.
+    """
+    if len(set(verdicts.values())) == 1:
+        return "same"
+    return "changes" if "matters" in gap_kinds else "differs, gap unclear"
+
+
+def unresolved(estimate, intervals):
+    """Disparities against the first benchmark that would get no stated direction.
+
+    Adding a constant to one group's predictions moves every estimate and interval by that
+    constant. So this is the set of disparities, for a model with errors like this one, at
+    which the given intervals would not all fall on the same side of zero.
+    """
+    return estimate - max(hi for _, hi in intervals), estimate - min(lo for lo, _ in intervals)
+
+
 def compare(test, preds, group, focal, reference, benchmarks=BENCHMARKS, n_boot=2000, level=LEVEL):
     """Primary A and B for one group contrast, on homes that have every benchmark."""
     group = np.asarray(group)
@@ -278,22 +314,28 @@ def compare(test, preds, group, focal, reference, benchmarks=BENCHMARKS, n_boot=
     for name, p in preds.items():
         rep = sensitivity_report({b: p[use] - t[f"log_{b}"].to_numpy() for b in benchmarks}, g,
                                  focal, reference, cluster=t.tract.to_numpy(), n_boot=n_boot, level=level)
+        first = benchmarks[0]
         out["models"][name] = {"direction": rep.direction, "envelope": rep.envelope,
+                               "verdicts": {b: single_verdict(rep.intervals[b]) for b in benchmarks},
+                               "unresolved, first benchmark only":
+                                   unresolved(rep.estimates[first], [rep.intervals[first]]),
+                               "unresolved, all benchmarks":
+                                   unresolved(rep.estimates[first], list(rep.intervals.values())),
                                "estimates": {b: (rep.estimates[b], *rep.intervals[b]) for b in benchmarks}}
         # The prediction cancels, so this is the same whichever model is last.
         out["gaps"] = {f"{a}-{b}": (rep.estimates[a] - rep.estimates[b], *ci,
                                     classify_gap(rep.estimates[a] - rep.estimates[b], ci))
                        for (a, b), ci in rep.contrasts.items()}
+    kinds = [g[3] for g in out["gaps"].values()]
+    for v in out["models"].values():
+        v["outcome"] = model_outcome(v["verdicts"], kinds)
     return out
 
 
 def verdict(result):
     """Section 9, for one group contrast."""
     kinds = [g[3] for g in result["gaps"].values()]
-    unclear = any(m["direction"] in ("conflict", "inconclusive")
-                  and any(lo > 0 or hi < 0 for _, lo, hi in m["estimates"].values())
-                  for m in result["models"].values())
-    if "matters" in kinds and unclear:
+    if any(m["outcome"] == "changes" for m in result["models"].values()):
         return "benchmark choice matters"
     if kinds and all(k == "negligible" for k in kinds):
         return "it does not matter much"
@@ -352,6 +394,8 @@ def audit(d, test, preds, table, folds, n_boot):
         return [compare(t, p, g, f, r, benchmarks, n_boot) for f, r in pairs]
 
     out = {"primary": [{**r, "verdict": verdict(r)} for r in run(test, race)],
+           "sensitivity: assessed value from one year before":
+               run(test, race, benchmarks=ONE_YEAR),
            "secondary: income": run(test, income, SECONDARY),
            "70% cutoff": run(test, strict)}
     for region in sorted(test.region.unique()):
@@ -389,6 +433,7 @@ def placebo_rates(test, preds, table, n, n_boot=400, seed=1):
                     hits.setdefault(f"{title}: gap {k}", []).append(lo > 0 or hi < 0)
                 for v in res["models"].values():
                     hits.setdefault(f"{title}: any direction", []).append(v["direction"] != "inconclusive")
+                    hits.setdefault(f"{title}: verdict changes", []).append(v["outcome"] == "changes")
     return {k: float(np.mean(v)) for k, v in hits.items()}
 
 
@@ -413,6 +458,11 @@ def show(result):
         for r in rows:
             print(f"  {r['focal']} vs {r['reference']}: {r['n_focal']:,} vs {r['n_reference']:,} sales, "
                   f"{r['tracts']} tracts" + (f"  -> {r['verdict']}" if "verdict" in r else ""))
+            for m, v in r["models"].items():
+                said = ", ".join(f"{b}: {x}" for b, x in v["verdicts"].items())
+                one, every = v["unresolved, first benchmark only"], v["unresolved, all benchmarks"]
+                print(f"    {m:<9} {v['outcome']} ({said}); unresolved {every[0]:+.3f} to {every[1]:+.3f}, "
+                      f"on one benchmark {one[0]:+.3f} to {one[1]:+.3f}")
             for k, (e, lo, hi, kind) in r["gaps"].items():
                 print(f"    gap {k:<16} {e:+.3f} [{lo:+.3f}, {hi:+.3f}]  {kind}")
             for m, v in r["models"].items():

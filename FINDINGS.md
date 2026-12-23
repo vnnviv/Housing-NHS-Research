@@ -4,10 +4,20 @@ Dated log of results and corrections, newest first. BSR and coverage results are
 
 ---
 
+## 2026-12-23: Assessed-value and headline changes, blinded rerun
+
+- **Assessed value now comes from two tax years before the sale**, which was always final by then. The column was checked against actual values in 13,987 parcel-years; all match. The one-year value is a sensitivity.
+- **The headline is now each model's verdict under each benchmark.** The sale-versus-assessed gap is reported as a replication of Avenancio-León and Howard (2022).
+- **Blinded rerun, 501 shuffles, 91,802 sales.** A verdict changed falsely in 0.9% of model results. The gap interval excluded zero 3.2% of the time (nominal 2.5%). **No real group result has been seen.**
+- **Cost.** Intervals are slightly wider than the 0.02 threshold, so "it does not matter much" is nearly out of reach in 2020-21.
+- **Limit.** Two models and two comparisons give four verdicts, which cannot support a claim about how often verdicts change in general.
+
+---
+
 ## 2026-12-22 (latest): Prior work, value dates and data terms for the Cook County audit
 
 - **The main comparison is a published measure.** The sale-versus-assessed gap between groups is the gap in log assessment ratios, defined and estimated by Avenancio-León and Howard (2022). It is a replication here, not a contribution. Ambrose et al. (2026) already show a racial appraisal gap changing from under 1 point to 4.1 points with the benchmark. No paper was found stating that the model cancels in an audit, but the search was not systematic and the algebra is simple.
-- **Many prior-year assessed values were not final when the home sold.** Up to 26% of 2020 test sales, 45% of 2021 and 72% of 2023 came before the Board of Review finished that tax year. Proposed fix, not applied: use the value from two tax years before.
+- **Many prior-year assessed values were not final when the home sold.** Up to 26% of 2020 test sales, 45% of 2021 and 72% of 2023 came before the Board of Review finished that tax year. Fixed 2026-12-23 (entry above).
 - **No open data licence was found.** The county's terms are an "as is" disclaimer. They neither grant a licence nor ban research use. Plan: publish code and derived tables only, and get confirmation by email.
 - No group result was computed. Details: `docs/paper2-analysis-plan-DRAFT.md`, section 13.
 

@@ -27,7 +27,8 @@ def make_raw(n_parcels=6000, seed=0):
     d = pd.DataFrame({
         "meta_pin": pin.astype(str), "meta_sale_document_num": np.arange(pin.size).astype(str),
         "meta_sale_date": date, "meta_sale_price": np.exp(sale),
-        "meta_1yr_pri_board_tot": np.exp(assessed) / 10, "meta_triad_name": np.where(tract % 2, "City", "South"),
+        "meta_2yr_pri_board_tot": np.exp(assessed) / 10,
+        "meta_1yr_pri_board_tot": np.exp(assessed + 0.03) / 10, "meta_triad_name": np.where(tract % 2, "City", "South"),
         "meta_township_code": "70", "meta_nbhd_code": "1", "ind_pin_is_multicard": False,
         "ind_pin_is_prorated": False, "sv_is_outlier": False, "char_recent_renovation": False,
         "loc_census_acs5_tract_geoid": [f"T{t:02d}" for t in tract],
@@ -64,10 +65,17 @@ def test_prepare_filters_and_counts():
     raw.loc[0, "sv_is_outlier"] = True
     raw.loc[2, "ind_pin_is_multicard"] = True
     raw.loc[4, "ind_pin_is_prorated"] = True
-    raw.loc[6, "meta_1yr_pri_board_tot"] = np.nan
+    raw.loc[6, "meta_2yr_pri_board_tot"] = np.nan
+    raw.loc[8, "meta_1yr_pri_board_tot"] = 0.0  # only the sensitivity needs this one
     d, counts = m.prepare(pd.concat([raw, raw.iloc[[10]]]))
     assert counts["rows"] == 101 and counts["distinct sales"] == 100 and len(d) == 96
     assert len(m.prepare(raw, keep_outliers=True)[0]) == 97
+
+
+def test_main_benchmark_is_the_value_from_two_years_before():
+    d, _ = m.prepare(make_raw(50))
+    assert np.allclose(np.exp(d.log_assessed), d.meta_2yr_pri_board_tot * 10)
+    assert np.allclose(d.log_assessed_1yr - d.log_assessed, 0.03)
 
 
 def test_pairs_need_two_years_and_no_flagged_renovation():
@@ -133,6 +141,49 @@ def test_injected_bias_moves_every_estimate_by_that_amount(study):
             assert (moved["models"]["linear"]["estimates"][b][0]
                     - base["models"]["linear"]["estimates"][b][0]) == pytest.approx(-bias)
         assert moved["gaps"]["sale-assessed"][0] == pytest.approx(base["gaps"]["sale-assessed"][0])
+
+
+def test_verdict_changes_only_when_the_benchmarks_disagree(study):
+    _, test, preds, table, _ = study
+    race = test.tract.map(m.label_tracts(table).race).to_numpy()
+
+    def at(bias, focal="black"):
+        r = m.compare(test, {"linear": preds["linear"] + bias * (race == focal)}, race, focal, "white", n_boot=300)
+        return r["models"]["linear"], m.verdict(r)
+
+    fair, overall = at(0.0)  # fair against sales, too high against lagging assessments
+    assert fair["verdicts"] == {"sale": "none", "assessed": "positive"}
+    assert fair["outcome"] == "changes" and overall == "benchmark choice matters"
+    opposite, _ = at(-LAG / 2)
+    assert opposite["verdicts"] == {"sale": "negative", "assessed": "positive"}
+    large, _ = at(0.3)  # clears the limit, so the benchmark no longer matters
+    assert large["outcome"] == "same" and large["direction"] == "positive"
+    assert at(0.0, "hispanic")[0]["outcome"] == "same"
+
+
+def test_unresolved_range_is_where_the_direction_label_switches(study):
+    _, test, preds, table, _ = study
+    race = test.tract.map(m.label_tracts(table).race).to_numpy()
+
+    def at(bias):
+        r = m.compare(test, {"linear": preds["linear"] + bias * (race == "black")}, race, "black", "white", n_boot=300)
+        return r["models"]["linear"]
+
+    base = at(0.0)
+    d0, (lo, hi) = base["estimates"]["sale"][0], base["unresolved, all benchmarks"]
+    assert hi - lo > LAG
+    for disparity, label in ((lo - 0.001, "negative"), (hi + 0.001, "positive")):
+        assert at(disparity - d0)["direction"] == label
+    for disparity in (lo + 0.001, hi - 0.001):
+        assert at(disparity - d0)["direction"] not in ("negative", "positive")
+
+
+@pytest.mark.parametrize("verdicts, kinds, outcome", [
+    (("none", "none"), ["matters"], "same"), (("none", "positive"), ["matters"], "changes"),
+    (("negative", "positive"), ["matters"], "changes"),
+    (("none", "positive"), ["undetermined"], "differs, gap unclear")])
+def test_model_outcome(verdicts, kinds, outcome):
+    assert m.model_outcome(dict(zip("ab", verdicts)), kinds) == outcome
 
 
 def test_shuffling_keeps_rows_whole_and_breaks_the_link(study):
