@@ -1,10 +1,11 @@
 # DRAFT: Analysis plan for Paper 2 (benchmark choice in AVM audits, Cook County)
 
-**Status: DRAFT, 2026-12-23. Not in effect.** All design choices are made. On 2026-12-23 the
-assessed value moved to two tax years before the sale and the model verdicts became the headline
+**Status: DRAFT, 2026-12-23. Not in effect.** Some design choices are open again. Text marked
+**PROPOSED** is a suggestion for Vivian and a mentor to accept, change or reject; section 14 lists every one.
+On 2026-12-23 the assessed value moved to two tax years before the sale and the model verdicts became the headline
 (section 13). Section 12 records the blinded trial runs, including a **problem found later that day:
-the intervals do not allow for neighborhoods clustering together**. Section 11 lists what is left. Date and commit the final version before computing any group difference on real sales. This plan is
-separate from `ANALYSIS-PLAN.md`, which governs the affordability work.
+the intervals do not allow for neighborhoods clustering together**. Section 11 lists what is left. Date and commit the final version
+before computing any group difference on real sales. This plan is separate from `ANALYSIS-PLAN.md`, which governs the affordability work.
 
 ## 1. Question
 
@@ -15,6 +16,18 @@ Not claimed: that any benchmark is true value, that any gap is discrimination, o
 labels distorting fairness metrics is a new idea. It is established (e.g. arXiv 1912.05511,
 2003.07621). The candidate contribution is measuring how large the problem is on real sales
 and models, and stating what an audit can resolve.
+
+**PROPOSED, open: which claim the paper makes.** Two are possible, and they need different tests.
+
+- **Race claim (proposed as the main question).** Is the gap between majority-Black (or
+  majority-Hispanic) and majority-White tracts larger than similar clusters of neighborhoods would show
+  anyway? Tested with turned maps (section 7). Reliable only for gaps of about 0.07 to 0.10.
+- **Description (proposed to sit beside it).** How large is the gap between these tracts in these years?
+  This can resolve about 0.01 but cannot tie the gap to race.
+
+Passing the race test would show that the gap follows the racial map more closely than chance
+clustering would. It would not show discrimination or a cause. If description is chosen as the main
+question instead, turned maps become a check and every result is worded "for these neighborhoods".
 
 ## 2. What has already been seen
 
@@ -61,13 +74,21 @@ which Avenancio-León and Howard (2022) already define and estimate. See section
    the same sales. Avenancio-León and Howard (2022) define and estimate it, so it is an input to
    the headline, not a new finding (section 13).
 3. **Secondary:** the same with the repeat-sale benchmark added, on resold homes only; income
-   groups; and coverage and residual shift by group. BSR appears in an appendix only.
+   groups; and coverage and residual shift by group. BSR appears in an appendix only. **PROPOSED:** move repeat sales to the
+   appendix too, because of the resale problem in section 12.
 
 **Groups (decided 2026-12-22: race, then income).**
 
 - **Primary:** two separate comparisons with one shared reference group, using tract shares from
   ACS table B03002: majority-Black versus majority-White tracts, and majority-Hispanic versus
   majority-White tracts. Black and White mean non-Hispanic. Majority means over 50%.
+- **PROPOSED: income as a control, not a separate comparison.** Report each racial gap twice, without
+  and with tract median household income, and show both even if the gap disappears. A gap that
+  shrinks is described as "shared with income", since income may itself reflect past discrimination. This
+  would replace the next bullet. Not built yet.
+- **Never control for the sale price of the home itself.** Sale price is a noisy measure of value, so
+  that control creates a gap when one group's homes are cheaper. In made-up homes with no gap in
+  valuation it produced one of -0.07.
 - **Secondary:** top versus bottom quartile of tracts by median household income, labeled
   secondary everywhere it appears. Income and race overlap (Spearman -0.58 between tract Black
   share and income), so the two sets of results are not independent.
@@ -131,6 +152,42 @@ These are not independent. The paper says so and shows results by reassessment e
   Chicago reassessment. 2023-24 uses 2021 and 2022 values: from that model for Chicago homes and
   for North homes sold in 2024, but not for South homes or North homes sold in 2023. The two test periods are therefore different settings, and a difference between them is not a
   failed replication by itself.
+- **The 2020 pandemic cut is still inside some of these values (found 2026-12-23).** The Assessor
+  lowered 2020 values using local unemployment
+  ([county FAQ](https://www.cookcountyassessoril.gov/covid-19-faq)). In this file the median North home
+  fell 0.108 log points from tax year 2019 to 2020, and 92% of North homes kept the same value in 2021.
+  arXiv 2611.11783 reports that the South cut (median about 10%) also stayed through 2022. Chicago was
+  reassessed in 2021.
+
+  | Test sales | Value used | City | North | South |
+  |---|---|---|---|---|
+  | 2020-21 | Tax years 2018, 2019 | No cut | No cut | No cut |
+  | 2023 | Tax year 2021 | Reassessed | **Cut** | **Cut** |
+  | 2024 | Tax year 2022 | Reassessed | Reassessed | **Cut** |
+
+  Regions differ in racial makeup, so a countywide gap in 2023-24 could come from the cut alone. The
+  development period cannot reveal this, because its values predate the cut. The North figures are from
+  `analysis/pandemic_cut_check.py`, which reads no group and no sale price. The South row rests on that
+  paper: South was also reassessed in 2020, so this file cannot separate the two.
+- **PROPOSED fix: compare within region.** For every result that uses assessed value, compare tracts
+  only with tracts in the same region and sale year, then average. Show the countywide figure beside
+  it, labeled as affected by the cut. As a check, add the cut back using the Assessor's own factors, if
+  they can be obtained. The cut also varied inside regions (from about -0.12 to -0.08 across North
+  neighborhoods), so this reduces the problem and does not remove it.
+- **What that fix costs.** North has one majority-Black tract, so the Black-White comparison would rest on
+  City and South alone, and North's majority-White tracts (13,339 of 30,845 such sales in 2023-24) would
+  drop out of it. The detectable sizes in section 1 are countywide, so they must be recomputed.
+
+  | Tracts (sales), 2023-24 | City | North | South |
+  |---|---|---|---|
+  | Majority Black | 258 (10,639) | 1 (56) | 81 (7,339) |
+  | Majority Hispanic | 166 (5,652) | 21 (1,082) | 48 (2,569) |
+  | Majority White | 217 (7,296) | 177 (13,339) | 125 (10,210) |
+
+  These are counts only. No price or value was compared by group.
+- **PROPOSED sensitivity: forced sales.** Foreclosure and other distressed sales can lower the sale price
+  itself, and may be more common in some groups' neighborhoods. Repeat the main table without them if
+  the file or a county source identifies them. Not checked yet.
 - **Repeat pairs are at least two years apart (decided 2026-12-22)**, for both the benchmark and
   the index. One and three years are sensitivities. CCAO already drops repeat sales within 365
   days, multi-parcel sales and sales under $10,000.
@@ -152,6 +209,7 @@ No race variable enters any model.
 regression, the average of ten similar recent sales, and a random forest. They show whether the
 verdicts are peculiar to two models. They share homes and benchmarks, so they are not more
 evidence about how often verdicts change. The headline stays at two models.
+**PROPOSED: drop all three.** They add tables without adding evidence.
 
 ## 7. Sample, splits, inference
 
@@ -163,13 +221,24 @@ evidence about how often verdicts change. The headline stays at two models.
 - Intervals: bootstrap resampling whole tracts, 2,000 draws, 95%. Predictions are held fixed;
   as a check, refit the models on 50 tract resamples and compare widths.
 - Two primary comparisons: use 97.5% intervals for the primary labels.
+- **PROPOSED: turned maps as the main test for the race claim.** Resampling tracts ignores that
+  neighboring tracts resemble each other. With a true gap of zero it raised a false alarm 43% to 46% of
+  the time, against a 2.5% target (`docs/detection-simulation.md`). Instead, compare each gap with the
+  gaps from 1,000 turned demographic maps (`map_test`, already built countywide). A gap stands out if it is
+  larger than 97.5% of them. This still gave false alarms 5% to 6% of the time, so print that rate beside
+  the result and do not call the test exact.
+- **PROPOSED: larger-area intervals as a check only.** They gave false alarms 23% to 29% of the time.
+- **PROPOSED:** tract intervals are used only for the description, and are labeled that way.
+- Turned maps have not been built for the within-region comparison. Build that and measure its false alarms
+  and detectable size on made-up groups before this plan is committed.
 
 ## 8. Controls with known answers
 
 1. **Injected bias on real data:** shift predictions in focal tracts by 0, 2, 5, 10 and 20 log
    points. Estimates must move by exactly that amount; record where the label changes.
 2. **Placebo groups:** shuffle tract labels 500 times. The share of non-`inconclusive` labels
-   should be at or below the nominal error rate.
+   should be at or below the nominal error rate. **PROPOSED:** also use turned maps, since shuffling hides
+   the clustering problem.
 3. **Synthetic:** `examples/stress_test.py`.
 
 ## 9. What would count as a result
@@ -192,11 +261,17 @@ range using sale price alone. The difference is what benchmark choice costs the 
 Report the verdicts as counts out of four, never as a rate. The four share homes and benchmarks and are not
 independent.
 
+**PROPOSED wording if the race claim is chosen.** A verdict is `positive` or `negative` only if the
+disparity stands out from turned maps, and "an interval excluding zero" above is read as "the gap stands
+out from turned maps". Anything else is reported as **"not detected"**, with the size this audit could have
+detected printed next to it. It is never reported as "no disparity". The 0.02 threshold stays as the
+gap that matters. The race test would usually miss a gap that small, and the paper says so.
+
 **For each group comparison:**
 
 - **Benchmark choice matters:** the verdict changes for at least one model.
 - **It does not matter much:** the gap's interval lies inside plus or minus the smallest gap that
-  matters.
+  matters. (**PROPOSED:** use this outcome for the description only. The race test cannot support it.)
 - **Otherwise:** undetermined, reported as such.
 
 ## 10. Not covered
@@ -206,17 +281,23 @@ recorded sale prices for one are in hand by 2027-03-15.
 
 ## 11. Before this is committed
 
-- [x] Settle the design choices (2026-12-22)
+- [x] Settle the first design choices (2026-12-22)
+- [ ] Vivian and a mentor: accept, change or reject each proposal in section 14
+- [ ] Build the within-region comparison and its turned-map test, then rerun the detection simulation on
+      made-up groups
+- [ ] Build the racial gap with and without tract income
+- [ ] Ask the Assessor's data team for the 2020 adjustment factors, in the same email as below
+- [ ] Find out whether forced sales can be identified
 - [ ] Have a mentor review the choices, before results if possible
 - [ ] Read arXiv 2611.11783 and 2611.27009 (both use Cook County) and write one paragraph each
-      on how this differs
+      on how this differs (so far: passages of the first, abstract of the second)
 - [x] Search for prior statements of the identity in section 3 (section 13)
 - [x] Decide whether to switch to the assessed value from two tax years before (section 13)
 - [x] Decide the headline, given that the sale-versus-assessed gap is a published measure (section 13)
 - [x] Confirm which year's assessment the prior-year column holds (section 5)
 - [x] Confirm when final (Board of Review) values are published (section 13)
 - [x] Read the terms of use for Cook County's data (section 13)
-- [ ] Decide how to handle clustered neighborhoods in the headline (section 12, last part)
+- [ ] Decide how to handle clustered neighborhoods in the headline (proposal in section 7)
 - [ ] Email the Assessor's data team to confirm research use and publication of derived results
 
 ## 12. Blinded trial run (2026-12-22)
@@ -346,7 +427,7 @@ the audit output). State any verdict change as "for these neighborhoods", never 
 **Added later on 2026-12-23, still blinded:** `docs/detection-simulation.md` tests the proposal above.
 Against errors with a known zero gap, larger-area intervals still give false alarms 23% to 29% of the
 time and turned maps 5% to 6%. So larger-area intervals should not be the main test for a claim about
-race. No design choice has been changed here.
+race. Section 7 now proposes turned maps as the main test instead; that is not decided either.
 
 **Refitting the models** (52 tract resamples in four runs, shuffled labels) widens the spread of the
 disparity by about 0% to 5% for LightGBM and about 35% to 40% for the linear model. The linear figure is
@@ -436,3 +517,19 @@ release page says it hopes the data is useful to academics.
 So: publish code and derived tables, credit the Cook County Assessor's Office, do not redistribute
 the file, and get written confirmation by email before submission. This is a reading of the pages,
 not legal advice. The model code is AGPL-3.
+
+## 14. Open proposals (added 2026-12-23)
+
+Nothing here is decided. All of it was written before any real group result was computed or seen.
+
+| # | Proposal | Section | Why | If rejected |
+|---|---|---|---|---|
+| 1 | Ask the race question, with description beside it | 1 | It is the question readers will assume, but only large gaps are detectable | Description becomes the main result, with no statement about race |
+| 2 | Turned maps as the main test for the race claim | 7, 9 | Tract intervals gave 43% to 46% false alarms | Results can only describe these neighborhoods |
+| 3 | Compare within region for assessed value | 5 | The 2020 cut differs by region and reaches the confirmation period | Countywide gaps in 2023-24 cannot be read without a warning |
+| 4 | Income as a control, not a separate comparison | 4 | Income and race overlap (Spearman -0.58) | Income quartiles stay as a secondary result |
+| 5 | Drop the three extra model types | 6 | They share homes and benchmarks, so they are not more evidence | They stay secondary |
+| 6 | Move repeat sales to the appendix | 4 | Quick resales distort them | They stay secondary |
+| 7 | Forced-sale sensitivity | 5 | Distressed sales can lower the benchmark itself | State it as a limit |
+
+Proposals 1 and 2 go together. Proposals 5 and 6 are cuts that make room for 3 and 4.
