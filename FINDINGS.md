@@ -1,6 +1,61 @@
 # Findings
 
-Dated log of results and corrections, newest first. BSR and coverage results are all from synthetic data.
+Dated log of results and corrections, newest first. Until 2026-12-22, BSR and coverage results are all from synthetic data; since then the code has also run on real sales with placebo group labels.
+
+---
+
+## 2026-12-23 (latest): Clustered neighborhoods break the blinded check, and closer prior work
+
+- **The audit's error rates are not under control for clustered groups.** Fake labels that keep neighbors together (the demographic map, rotated) give a verdict change in **28%** of model results over 400 maps, against 0.4% when labels are shuffled. The benchmark gap excludes zero 68% of the time, against 3.5%. Resampling larger areas lowers these to 15% and 32%, which is not enough.
+- **Reading.** Most clustered areas differ in how far assessments trail prices. A verdict change alone would say nothing specific to race. Some rotated gaps are real differences between areas, not errors.
+- **This corrects the entry below**, which called false verdict changes rare.
+- **Size needed to stand out from rotated maps:** 0.056 (Black versus White) and 0.080 (Hispanic versus White) log points for the benchmark gap.
+- **Closer prior work found.** arXiv 2607.07852 already shows a fairness verdict changing with the reference label; 2610.03825 reports a reference-sensitivity band; 2611.37270 treats spatial clustering in fairness audits by simulation.
+- **Added to the code, blind:** larger-area intervals, rotated maps, years since reassessment, refitting, three secondary models.
+- **No real group result has been seen.** Details: `docs/paper2-analysis-plan-DRAFT.md`, sections 12 and 13.
+
+---
+
+## 2026-12-23: Assessed-value and headline changes, blinded rerun
+
+- **Assessed value now comes from two tax years before the sale**, which was always final by then. The column was checked against actual values in 13,987 parcel-years; all match. The one-year value is a sensitivity.
+- **The headline is now each model's verdict under each benchmark.** The sale-versus-assessed gap is reported as a replication of Avenancio-León and Howard (2022).
+- **Blinded rerun, 501 shuffles, 91,802 sales** (shuffling ignores clustering; see the entry above). A verdict changed falsely in 0.9% of model results. The gap interval excluded zero 3.2% of the time (nominal 2.5%). **No real group result has been seen.**
+- **Cost.** Intervals are slightly wider than the 0.02 threshold, so "it does not matter much" is nearly out of reach in 2020-21.
+- **Limit.** Two models and two comparisons give four verdicts, which cannot support a claim about how often verdicts change in general.
+
+---
+
+## 2026-12-22 (latest): Prior work, value dates and data terms for the Cook County audit
+
+- **The main comparison is a published measure.** The sale-versus-assessed gap between groups is the gap in log assessment ratios, defined and estimated by Avenancio-León and Howard (2022). It is a replication here, not a contribution. Ambrose et al. (2026) already show a racial appraisal gap changing from under 1 point to 4.1 points with the benchmark. No paper was found stating that the model cancels in an audit, but the search was not systematic and the algebra is simple.
+- **Many prior-year assessed values were not final when the home sold.** Up to 26% of 2020 test sales, 45% of 2021 and 72% of 2023 came before the Board of Review finished that tax year. Fixed 2026-12-23 (entry above).
+- **No open data licence was found.** The county's terms are an "as is" disclaimer. They neither grant a licence nor ban research use. Plan: publish code and derived tables only, and get confirmation by email.
+- No group result was computed. Details: `docs/paper2-analysis-plan-DRAFT.md`, section 13.
+
+---
+
+## 2026-12-22 (later): Blinded trial of the Cook County audit code
+
+- `analysis/avm_audit.py` ran on 91,959 real 2020-21 sales with group labels shuffled. **No real group result has been seen**; the script refuses real labels until the plan is final.
+- Over 501 shuffles of the final design, the 97.5% interval for the primary gap excluded zero 2.8% of the time (nominal 2.5%).
+- **Repeat sales are contaminated by quick resales.** Countywide, homes resold within two years rose a median 0.37 log points beyond the regional index; 42% rose by more than 0.5. Probably renovations, which the file barely records.
+- **The model-error versus sale-noise split fails on this file.** Estimated noise (0.53) exceeds total model error (0.33 to 0.37). `bsr.coverage_audit` now reports NaN in that case instead of zero model error.
+- **Design changes, made blind.** Sale price versus assessed value is now the main comparison, on every test sale. Repeat sales are secondary, with at least two years between sales. Details: `docs/paper2-analysis-plan-DRAFT.md`, section 12.
+
+---
+
+## 2026-12-22: Corrections to the BSR and coverage claims (synthetic)
+
+Controls with known answers (`benchmark-sensitivity/examples/stress_test.py`, 200 draws, log errors) contradict three earlier claims.
+
+- **Withdrawn: the 3.05 to 4.95 factor as a finding.** It follows from the extra 0.09 assessment lag typed into the simulation. Raw BSR is 1.12 with no extra lag, 1.93 at 0.03, 2.85 at 0.06, 3.80 at 0.09 and 5.71 at 0.15. The simulation shows how the tool behaves, not how much real benchmarks disagree.
+- **Withdrawn: a high BSR means a fragile finding.** A perfect model has a median raw BSR of 27. As real bias grows the ratio goes 3.80, 16.92, 3.93, 3.13, 2.13. The range, intervals and a direction label replace it as the headline; the BSR is withheld when an estimate cannot be told apart from zero.
+- **Withdrawn: undercoverage means the model fails for that group** (2026-09-08 entry). A perfect model gives 99% and 82% coverage, only because group B's sales are noisier. With equal noise an imperfect model gives 90% and 90%. The audit now separates shift, model error and sale noise, and needs an outside noise estimate to do the last split. It is not benchmark-free, since it uses sale price.
+- **Clarified: "zero disparity by construction".** True of the process that generates values. The fitted model has a disparity of about +0.031 against true value, because it cannot see quality.
+- **New: in logs, the gap between two benchmarks does not depend on the model.** The prediction cancels. The range stayed at 0.089 to 0.090 across every model and bias level with the default lag. It is a resolution limit for the audit, not a property of a model, so testing more models does not replicate it. Checked later the same day: for sale versus assessed value it is a published measure (entry above).
+- **Change of scale.** Current examples use log errors on held-out homes, so figures differ slightly from earlier entries.
+- **Real data.** Cook County's public model file was checked for counts, missing values and countywide medians only. Draft plan: `docs/paper2-analysis-plan-DRAFT.md`.
 
 ---
 
@@ -149,6 +204,8 @@ Dated log of results and corrections, newest first. BSR and coverage results are
 ---
 
 ## 2026-09-08: Multi-seed robustness, and a limitation
+
+*Interpretation corrected on 2026-12-22, above. The numbers stand.*
 
 - 50 seeds: BSR median 5.57 (IQR 5.22 to 6.39, range 4.00 to 9.38), sign flips in 50 of 50, median smallest |estimate| 0.026. The original seed's 7.97 sits inside the range.
 - Coverage: group 0 median 94.5%, group 1 median 85.7% (below 88% in 48 of 50 seeds). The gap never falls below 4.8 points. Under-coverage means the model fails for that group. Over-coverage means wider, less precise intervals. Both are calibration failures.

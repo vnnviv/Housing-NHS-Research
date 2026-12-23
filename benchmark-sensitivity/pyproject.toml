@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "benchmark-sensitivity"
-version = "0.1.0"
+version = "0.2.0"
 description = "Diagnostics for disparity estimates that depend on an unobservable benchmark"
 readme = "README.md"
 requires-python = ">=3.9"

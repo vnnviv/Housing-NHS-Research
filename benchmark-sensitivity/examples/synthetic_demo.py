@@ -1,13 +1,13 @@
-"""Demonstration on synthetic data where the true disparity is exactly zero.
+"""Demonstration: one model, two benchmarks, and a coverage gap with two causes.
 
-Two tract groups are generated from an IDENTICAL valuation process. Group B
-differs only in observable characteristics and in transaction noise -- thinner
-markets produce noisier sales -- and in how far assessed values lag. Nothing in
-the data-generating process mispricing anything by group.
+Both groups share one valuation function, so nothing in the data-generating
+process misprices a group. Group B differs in observable characteristics, in
+unobserved quality, in sale noise (thinner markets), and in how far assessed
+values lag. The lag is typed into ``simulate``, so the size of the disagreement
+between benchmarks is an ASSUMPTION of this demo, not a finding.
 
-A deliberately misspecified AVM (it cannot see property quality, as no real AVM
-can) is then evaluated under four benchmarks, each of which has appeared in
-published work. The disparity estimates disagree in magnitude and in sign.
+The fitted model does have a disparity against true value: it cannot see quality,
+which is lower on average in group B. See stress_test.py for controls.
 
 Run: python examples/synthetic_demo.py
 """
@@ -54,41 +54,32 @@ def main():
     train = slice(0, n // 2)
     cal = slice(n // 2, n // 2 + n // 4)
     test = slice(n // 2 + n // 4, None)
+    held = slice(n // 2, None)
 
-    pred = fit_avm(sqft, age, sale_price, train)
+    log_pred = np.log(fit_avm(sqft, age, sale_price, train))
+    log_sale, log_assessed = np.log(sale_price), np.log(assessed)
 
-    benchmarks = {
-        "sale price as truth": pred / sale_price - 1,
-        "assessed value as truth": pred / assessed - 1,
-        "own model as truth": sale_price / pred - 1,
-        "log-space vs sale price": np.log(pred) - np.log(sale_price),
-    }
-
-    print("=" * 70)
-    print("TRUE disparity in the data-generating process: 0.0000 (by construction)")
-    print("=" * 70)
-    report = sensitivity_report(benchmarks, group, focal=1, reference=0)
-    print(report)
+    print("DISPARITY BY BENCHMARK (log points, B minus A, held-out homes)")
+    print(sensitivity_report(
+        {"sale price": (log_pred - log_sale)[held], "assessed value": (log_pred - log_assessed)[held]},
+        group[held], n_boot=1000,
+    ))
     print()
-    print("  BSR near 1        -> the finding is about the world.")
-    print("  BSR large or flip -> the finding is about the benchmark.")
-    print(f"  robust by the built-in heuristic: {report.robust}")
+    print("  The range here comes from the 0.09 assessment lag set in simulate().")
     print()
 
-    print("=" * 70)
-    print("CONFORMAL COVERAGE AUDIT (no benchmark required)")
-    print("=" * 70)
-    audit = coverage_audit(
-        np.log(sale_price[cal]), np.log(pred[cal]),
-        np.log(sale_price[test]), np.log(pred[test]),
-        group[test], alpha=0.10,
-    )
-    print(audit)
+    def audit(noise_sd=None):
+        return coverage_audit(log_sale[cal], log_pred[cal], log_sale[test], log_pred[test],
+                              group[test], alpha=0.10, noise_sd=noise_sd)
+
+    print("COVERAGE AUDIT, sale prices only")
+    print(audit())
     print()
-    print("  The marginal guarantee holds roughly, and hides the subgroup gap.")
-    print("  Undercoverage is verifiable misspecification -- checked against")
-    print("  sales that actually happened, so no 'true value' is assumed.")
-    print("=" * 70)
+    print("COVERAGE AUDIT, sale noise known (0.07 in A, 0.13 in B)")
+    print(audit({0: 0.07, 1: 0.13}))
+    print()
+    print("  Group B is undercovered, but model error is about the same in both groups.")
+    print("  The gap comes from noisier sales, not from a worse model.")
 
 
 if __name__ == "__main__":

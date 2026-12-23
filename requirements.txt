@@ -1,0 +1,10 @@
+# Tests for the affordability scripts need only pytest. The rest is for the valuation-model
+# audit (analysis/avm_audit.py), the figures and convert.py.
+pytest>=7
+numpy>=1.21
+pandas>=2.0
+pyarrow
+lightgbm
+scikit-learn
+matplotlib
+pymupdf
